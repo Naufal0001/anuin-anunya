@@ -1,36 +1,56 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { dashboard } from '@/routes';
-
-export default function Dashboard() {
+import { Head, Link, usePage } from '@inertiajs/react';
+import { Button } from '@/components/ui/button';
+export default function Dashboard({
+    tasks,
+    actions,
+}: {
+    tasks: { class_id: number; name: string; action: string }[];
+    actions: Record<string, string>;
+}) {
+    const { user, role } = usePage().props.auth;
     return (
-        <>
+        <main className="space-y-6 p-5 md:p-10">
             <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                </div>
-                <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                </div>
-            </div>
-        </>
+            <h1 className="text-2xl font-semibold">
+                Selamat datang, {user.name}
+            </h1>
+            {role === 'admin' ? (
+                <section className="space-y-4 rounded-xl border p-6">
+                    <h2 className="font-medium">Administrasi sekolah</h2>
+                    <p>Siapkan akun, atur peran, dan tinjau penugasan kelas.</p>
+                    <Button asChild>
+                        <Link href="/accounts">Kelola akun dan izin</Link>
+                    </Button>
+                </section>
+            ) : (
+                <section>
+                    <h2 className="mb-3 font-medium">Penugasan aktif</h2>
+                    <ul className="divide-y">
+                        {tasks.map((t) => (
+                            <li
+                                key={t.class_id + t.action}
+                                className="flex gap-6 py-3"
+                            >
+                                <strong>{t.name}</strong>
+                                {t.action === 'view' ? (
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/classes/' +
+                                            t.class_id +
+                                            '/students'
+                                        }
+                                    >
+                                        Daftar siswa
+                                    </Link>
+                                ) : (
+                                    actions[t.action]
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+        </main>
     );
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-        },
-    ],
-};

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,7 +22,8 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        $this->seed();
+        $user = User::factory()->create(['role_id' => Role::whereCode('admin')->value('id')]);
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,
@@ -50,6 +52,7 @@ class AuthenticationTest extends TestCase
 
         $response->assertRedirect(route('two-factor.login'));
         $response->assertSessionHas('login.id', $user->id);
+        $this->assertNull($user->fresh()->last_login_at);
         $this->assertGuest();
     }
 
