@@ -77,6 +77,17 @@ class Student extends Model
         return $this->hasMany(ParentNotification::class);
     }
 
+    public function primaryContact(): ?User
+    {
+        $contacts = $this->parents()->wherePivot('is_primary_contact', true)
+            ->where('users.is_active', true)
+            ->whereHas('role', fn ($query) => $query->where('code', 'orang_tua'))
+            ->limit(2)->get();
+
+        // Do not guess a recipient when legacy data has conflicting contacts.
+        return $contacts->count() === 1 ? $contacts->first() : null;
+    }
+
     /** @return BelongsToMany<User, $this, ParentStudent> */
     public function parents(): BelongsToMany
     {

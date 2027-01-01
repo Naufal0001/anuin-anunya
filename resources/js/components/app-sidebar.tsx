@@ -63,7 +63,10 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={landing} prefetch>
+                            <Link
+                                href={landing}
+                                prefetch={role !== 'orang_tua'}
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

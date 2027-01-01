@@ -375,6 +375,15 @@ export default function Students({ classes, filters, students }: Props) {
                                         <Pencil />
                                         Ubah
                                     </Button>
+                                    <Link
+                                        className="ml-3 underline"
+                                        href={`/students/${s.id}/parents`}
+                                        aria-label={
+                                            'Kelola wali ' + s.full_name
+                                        }
+                                    >
+                                        Wali
+                                    </Link>
                                 </td>
                             </tr>
                         ))}

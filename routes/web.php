@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\FamilyPortalController;
 use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentParentController;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
@@ -47,7 +49,16 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         return Inertia::render('roster', ['name' => $schoolClass->name, 'students' => $students, 'date' => $date, 'start' => $start, 'end' => $end, 'historical' => $historical,
             'manageUrl' => $request->user()->can('manage-academic-years') ? '/classes?year='.$year->id.'&date='.$date.'&place='.$schoolClass->id : null]);
     })->name('classes.students');
-    Route::get('portal', fn (Request $request) => Inertia::render('portal', ['childrenNames' => $request->user()->students()->orderBy('full_name')->pluck('full_name')]))->middleware('can:family-portal')->name('portal');
+    Route::middleware('can:family-portal')->controller(FamilyPortalController::class)->group(function () {
+        Route::get('portal', 'index')->name('portal');
+        Route::post('portal/{student}/messages/{message}/read', 'read')->whereNumber(['student', 'message'])->name('portal.read');
+    });
+    Route::middleware('can:manage-students')->prefix('students/{student}/parents')->name('students.parents.')->controller(StudentParentController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'save')->name('store');
+        Route::put('{link}', 'save')->whereNumber('link')->name('update');
+        Route::delete('{link}', 'destroy')->whereNumber('link')->name('destroy');
+    });
     Route::inertia('unassigned', 'unassigned')->name('unassigned');
     Route::middleware('can:manage-academic-years')->controller(SchoolClassController::class)->group(function () {
         Route::get('classes', 'index')->name('classes.index');
