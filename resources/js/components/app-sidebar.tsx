@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Users, LayoutGrid } from 'lucide-react';
+import { CalendarDays, Users, LayoutGrid } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -29,11 +29,18 @@ export function AppSidebar() {
         },
     ];
     if (role === 'admin')
-        mainNavItems.push({
-            title: 'Akun dan izin',
-            href: '/accounts',
-            icon: Users,
-        });
+        mainNavItems.push(
+            {
+                title: 'Tahun ajaran',
+                href: '/academic-years',
+                icon: CalendarDays,
+            },
+            {
+                title: 'Akun dan izin',
+                href: '/accounts',
+                icon: Users,
+            },
+        );
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>

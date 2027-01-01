@@ -1,9 +1,11 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 export default function Dashboard({
+    activeYear,
     tasks,
     actions,
 }: {
+    activeYear: { name: string; semester: string } | null;
     tasks: { class_id: number; name: string; action: string }[];
     actions: Record<string, string>;
 }) {
@@ -17,7 +19,22 @@ export default function Dashboard({
             {role === 'admin' ? (
                 <section className="space-y-4 rounded-xl border p-6">
                     <h2 className="font-medium">Administrasi sekolah</h2>
+                    <p>
+                        {activeYear
+                            ? 'Semester aktif · ' +
+                              activeYear.name +
+                              ' · ' +
+                              (activeYear.semester === 'odd'
+                                  ? 'Ganjil'
+                                  : 'Genap')
+                            : 'Aktifkan semester terlebih dahulu untuk membuka pencatatan presensi dan insiden.'}
+                    </p>
                     <div className="flex flex-wrap gap-2">
+                        <Button asChild variant="outline">
+                            <Link href="/academic-years">
+                                Tahun ajaran dan semester
+                            </Link>
+                        </Button>
                         <Button asChild>
                             <Link href="/accounts">Kelola akun dan izin</Link>
                         </Button>

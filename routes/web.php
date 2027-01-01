@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\PermissionTemplateController;
+use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
 use Illuminate\Http\Request;
@@ -23,7 +25,11 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         }
         Gate::authorize('school-dashboard');
 
-        return Inertia::render('dashboard', ['tasks' => $user->can('manage-accounts') ? [] : SchoolAccess::scope($user)->orderBy('c.name')->get(['p.class_id', 'c.name', 'p.action']), 'actions' => SchoolAccess::ACTIONS]);
+        return Inertia::render('dashboard', [
+            'activeYear' => AcademicYear::where('is_active', true)->first(['name', 'semester']),
+            'tasks' => $user->can('manage-accounts') ? [] : SchoolAccess::scope($user)->orderBy('c.name')->get(['p.class_id', 'c.name', 'p.action']),
+            'actions' => SchoolAccess::ACTIONS,
+        ]);
     })->name('dashboard');
     Route::get('classes/{schoolClass}/students', function (SchoolClass $schoolClass) {
         Gate::authorize('class-action', [$schoolClass->id, 'view']);
@@ -32,6 +38,15 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
     })->name('classes.students');
     Route::get('portal', fn (Request $request) => Inertia::render('portal', ['childrenNames' => $request->user()->students()->orderBy('full_name')->pluck('full_name')]))->middleware('can:family-portal')->name('portal');
     Route::inertia('unassigned', 'unassigned')->name('unassigned');
+    Route::middleware('can:manage-academic-years')->prefix('academic-years')->name('academic-years.')
+        ->controller(AcademicYearController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'save')->name('store');
+            Route::put('{year}', 'save')->whereNumber('year')->name('update');
+            Route::delete('{year}', 'destroy')->whereNumber('year')->name('destroy');
+            Route::put('{year}/activate', 'activate')->whereNumber('year')->name('activate');
+            Route::post('{year}/classes', 'addClass')->whereNumber('year')->name('classes.store');
+        });
     Route::middleware('can:manage-accounts')->group(function () {
         Route::get('permission-templates', [PermissionTemplateController::class, 'index'])->name('permission-templates.index');
         Route::put('permission-templates/{type}', [PermissionTemplateController::class, 'update'])->middleware('throttle:10,1')->name('permission-templates.update');

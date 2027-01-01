@@ -24,6 +24,7 @@ class SchoolRelationshipsTest extends TestCase
         $teacher->role()->associate($role)->save();
 
         $year = AcademicYear::create([
+            'is_active' => true,
             'name' => '2026/2027', 'semester' => 'odd',
             'start_date' => '2026-07-01', 'end_date' => '2026-12-31',
         ]);

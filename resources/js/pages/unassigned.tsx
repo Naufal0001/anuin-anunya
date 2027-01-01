@@ -8,7 +8,8 @@ export default function Unassigned() {
             </h1>
             <p>
                 Hubungi admin sekolah untuk memeriksa peran dan penugasan kelas
-                Anda.
+                Anda serta memastikan semester sudah aktif dan sesuai tanggal
+                hari ini.
             </p>
         </main>
     );
