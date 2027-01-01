@@ -21,7 +21,7 @@
 
 Admin membuka daftar, memilih siswa atau menambah profil, meninjau kelas dan pengenal mesin lalu menyimpan. Saat konflik identitas, tandai kolom terkait dan minta pemeriksaan. Siswa tanpa ID mesin masih dapat dicatat manual atau dipetakan lewat NIS yang tepat.
 
-**Kesenjangan D05.** Usulan tabel penempatan memuat siswa, kelas, tanggal mulai dan akhir inklusif. Saat pindah pada tanggal T, tutup penempatan lama pada T−1 dan mulai yang baru pada T dalam satu transaksi. Hindari periode ganda dan pertahankan `class_id` sesuai penempatan berjalan. Sebelum riwayat tersedia, blokir perpindahan yang akan mengubah rekap lama. Penghapusan fisik siswa dapat menghapus catatan terkait melalui relasi berantai di migrasi.
+**Riwayat penempatan D05.** [Migrasi penempatan](../../database/migrations/2027_01_01_000021_create_student_placements.php) mengisi kelas yang diketahui untuk rentang semester kelas tersebut. Perpindahan sebelum migrasi tidak dapat disimpulkan. Admin memilih **Tempatkan siswa** pada kelas tujuan, lalu memasukkan NIS dan tanggal efektif paling lambat hari ini. [Proses perpindahan](../../app/Actions/PlaceStudent.php) menutup penempatan terdahulu paling lambat sehari sebelum tanggal efektif, membuat penempatan baru dan memperbarui `class_id` dalam satu transaksi. Perpindahan yang mengubah kelas transaksi lama ditolak. Daftar siswa dapat ditinjau berdasarkan tanggal.
 
 ## Kriteria penerimaan MVP
 

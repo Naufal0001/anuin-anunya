@@ -82,11 +82,45 @@ Seeder menyiapkan tiga peran tanpa akun contoh. Buat admin pertama sekali saja d
 php artisan school:admin admin@example.org "Admin Sekolah"
 ```
 
-Masukkan kata sandi minimal 12 karakter saat diminta. Masuk di `/login`, klik **Kirim tautan verifikasi**, lalu buka tautan di browser yang sama. Bila `MAIL_MAILER=log`, cari pesan di `storage/logs/laravel.log` dan jaga kerahasiaan tautannya. Konfigurasikan SMTP sebelum mengirim ke pengguna sungguhan.
+Masukkan kata sandi minimal 15 karakter saat diminta. Saat masuk pertama kali di `/login`, admin wajib memasang autentikator, mengonfirmasi kode, dan menyimpan kode pemulihan. Semua admin, termasuk akun lama dan pengguna yang dipromosikan, wajib memiliki 2FA aktif. Opsi ingat saya tidak berlaku untuk admin.
 
-Gunakan **Akun dan izin** di `/accounts` untuk membuat akun dan mengirim tautan penetapan kata sandi. Jika tautan kedaluwarsa, gunakan **Lupa kata sandi**. Perubahan email memerlukan verifikasi ulang. Registrasi publik dan penghapusan akun lewat profil ditutup.
+Di **Akun dan izin**, gunakan **Tambah akun** atau **Reset kata sandi**. Sampaikan kata sandi secara pribadi setelah memastikan identitas pengguna. Kata sandi langsung berlaku tanpa kewajiban menggantinya. Untuk akun lama yang belum memiliki kata sandi yang diketahui, gunakan reset. Admin mengganti kata sandinya sendiri melalui pengaturan keamanan.
+
+Passkey dinonaktifkan secara default dengan `AUTH_PASSKEYS_ENABLED=false`. Login dan konfirmasi menggunakan kata sandi. Kredensial passkey lama tetap tersimpan. Untuk mengaktifkan kembali, sesuaikan `APP_URL` dengan alamat HTTPS aplikasi, atur `AUTH_PASSKEYS_ENABLED=true` di `.env`, dan perbarui cache konfigurasi serta rute jika digunakan. Login admin dengan passkey tetap meminta kode 2FA.
+
+Verifikasi email dan pemulihan melalui email dinonaktifkan secara default. Setelah SMTP siap dan alamat pengguna diperiksa, atur `AUTH_EMAIL_ENABLED=true` dan perbarui cache konfigurasi. Akun dengan alamat yang belum diverifikasi akan diminta melakukan verifikasi. Registrasi publik tetap ditutup.
 
 Izin guru atau petugas mengikuti kelas dan semester kelas tersebut. Semester harus aktif dan tanggal WIB harus berada dalam rentang semester. Centang **Daftar siswa** untuk memberi akses ke daftar kelas. Tanpa izin aktif atau untuk OSIS, pengguna melihat petunjuk menghubungi admin. Portal wali hanya menampilkan nama anak yang terhubung. Pengelolaan kelas, siswa dan hubungan keluarga dijadwalkan pada tahap 2.
+
+### Kebijakan keamanan
+
+Kata sandi baru minimal 15 karakter atau 12 karakter bila 2FA sudah dikonfirmasi, maksimal 72 byte. Perubahan akun, template izin dan reset memerlukan kata sandi admin. Untuk perubahan email sendiri, masukkan kata sandi saat ini. Sesi berakhir setelah 15 menit tanpa aktivitas untuk admin, 30 menit untuk guru atau petugas, dan 60 menit untuk orang tua.
+
+Jalankan `php artisan migrate` sebelum memakai versi ini agar tabel `security_events` tersedia. Lihat [PRD autentikasi](docs/prd/01-authentication.md) untuk aturan sesi, pemulihan, dan audit.
+
+### Pemulihan kata sandi admin
+
+Jika admin lupa kata sandi, jalankan perintah ini dari folder proyek di terminal server. Ganti alamat contoh dengan email admin aktif.
+
+```powershell
+php artisan school:reset-admin admin@example.org
+```
+
+Masukkan kata sandi baru minimal 12 karakter dua kali. Input disembunyikan. Perintah ini menghapus sesi database, token ingat saya, dan tautan pemulihan lama milik admin tersebut. Autentikasi dua faktor tetap berlaku.
+
+### Reset 2FA guru, petugas dan orang tua
+
+2FA bersifat opsional untuk peran ini. Jika akses autentikator dan kode pemulihan hilang, verifikasi identitas pengguna. Di **Akun dan izin**, periksa kolom **2FA**, pilih **Reset 2FA** pada akun terkait, lalu masukkan kata sandi admin sendiri. Tindakan dicatat di log akses. Sesi database, autentikator, dan kode pemulihan lama dicabut. Pengguna dapat masuk dengan kata sandi semula dan mengaktifkan kembali 2FA di pengaturan keamanan.
+
+### Pemulihan autentikasi dua faktor admin
+
+Jika autentikator dan kode pemulihan hilang, verifikasi identitas admin sebelum menjalankan perintah ini di terminal server.
+
+```powershell
+php artisan school:reset-admin-2fa admin@example.org
+```
+
+Periksa alamat email sebelum mengonfirmasi. Perintah ini hanya berlaku bagi admin aktif dengan 2FA terkonfirmasi. Reset mencabut konfigurasi 2FA, kode pemulihan, sesi database dan token lama serta mencatat tindakan di `access_logs`. Kata sandi dan data passkey tidak berubah. Saat masuk, pasangkan autentikator baru dan konfirmasikan kode enam digit sebelum membuka data sekolah. Simpan kode pemulihan baru melalui pengaturan keamanan.
 
 ## Menjalankan aplikasi
 

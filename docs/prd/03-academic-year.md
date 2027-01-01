@@ -6,7 +6,11 @@
 
 ## Kondisi saat ini
 
-[AcademicYear](../../app/Models/AcademicYear.php) dan [migrasinya](../../database/migrations/2026_12_31_000002_create_academic_years_table.php) menyimpan nama, semester `odd` atau `even`, tanggal awal dan akhir serta `is_active`. Kombinasi nama dan semester unik. Belum ada batas database untuk satu periode aktif.
+Admin membuka [Tahun ajaran](../../resources/js/pages/academic-years.tsx) dari dashboard atau menu samping. [Pengelola periode](../../app/Http/Controllers/AcademicYearController.php) memeriksa rentang, melindungi periode terpakai dan mengalihkan semester dalam transaksi. [Migrasi periode](../../database/migrations/2027_01_01_000019_enforce_academic_periods.php) membatasi satu semester aktif dan memeriksa tanggal saat presensi, keterlambatan atau pelanggaran ditambah atau diperbarui di MySQL dan SQLite.
+
+Pilih semester untuk memuat kelas dan rekap jumlah transaksi pada semester tersebut. Periksa daftar siswa berdasarkan tanggal penempatan. Jika belum ada kelas atau ada kelas tanpa siswa aktif, admin harus menandai konfirmasi tambahan sebelum aktivasi. Perubahan semester tercatat di `academic_year_events` bersama ID admin dan keadaan sebelum serta sesudah perubahan. Laporan terperinci mengikuti [modul laporan](13-reports.md).
+
+[Migrasi perlindungan riwayat](../../database/migrations/2027_01_01_000020_protect_academic_history.php) menolak rentang bertumpuk, penyempitan yang mengeluarkan transaksi dan pemindahan transaksi antarsemester. Jalankan `php tests/Integration/mysql-academic-years.php` untuk menguji dua aktivasi paralel di skema MySQL sementara. Akun pengujian memerlukan izin membuat dan menghapus skema tersebut.
 
 ## Kebutuhan fungsional
 
