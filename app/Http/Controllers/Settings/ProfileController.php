@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\SecurityAudit;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,9 @@ class ProfileController extends Controller
 
         DB::transaction(function () use ($request) {
             $request->user()->fill($request->validated())->save();
+            if ($request->user()->wasChanged('email')) {
+                SecurityAudit::record('email.changed', $request->user(), $request->user());
+            }
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Profil diperbarui.']);

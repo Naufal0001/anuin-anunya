@@ -11,10 +11,12 @@ export type User = {
 export type Auth = {
     user: User;
     role: string | null;
+    idleSeconds: number | null;
     landing: string;
 };
 
 export type Passkey = {
+    destroy_url: string;
     id: number;
     name: string;
     authenticator: string | null;

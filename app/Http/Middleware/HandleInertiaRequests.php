@@ -42,6 +42,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email', 'email_verified_at']),
                 'role' => $request->user()?->role?->code,
+                'idleSeconds' => $request->user()?->idleSeconds(),
                 'landing' => $request->user() ? route(SchoolAccess::destination($request->user()), absolute: false) : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

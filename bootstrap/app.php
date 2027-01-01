@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckSchoolSession;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\SecurityAudit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -33,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($user && $request->routeIs('two-factor.confirm')) {
                 $request->session()->flash('two_factor_retry', true);
                 SecurityAudit::record('two_factor.confirmation', $user, $user, 'failed');
+            } elseif ($user && isset($exception->errors()['current_password'])) {
+                SecurityAudit::record('password.confirmation', $user, $user, 'failed');
             }
         });
         $exceptions->shouldRenderJsonWhen(

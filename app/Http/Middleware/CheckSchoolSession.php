@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\SecurityAudit;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,24 @@ class CheckSchoolSession
         if ($challenged && $request->routeIs('two-factor.login.store')) {
             Auth::guard()->setRememberDuration((int) ($challenged->idleSeconds() / 60));
         }
+        if ($user) {
+            $now = now()->getTimestamp();
+            $last = $request->session()->get('school.last_activity', $now);
+            if ($now - $last >= $user->idleSeconds()) {
+                SecurityAudit::record('session.expired', $user, $user);
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return $request->expectsJson()
+                    ? response()->json(['message' => 'Sesi berakhir.'], 401)
+                    : to_route('login')->with('status', 'Sesi berakhir karena tidak ada aktivitas. Silakan masuk kembali.');
+            }
+            if (! $request->routeIs('session.status') || ! $request->session()->has('school.last_activity')) {
+                $request->session()->put('school.last_activity', $now);
+            }
+        }
+
         if ($user?->requiresTwoFactorSetup() && ! $request->routeIs(
             'two-factor.setup', 'two-factor.enable', 'two-factor.qr-code', 'two-factor.secret-key',
             'two-factor.confirm', 'password.confirm', 'password.confirm.store',

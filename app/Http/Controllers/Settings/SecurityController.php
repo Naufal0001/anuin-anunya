@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\PasswordPolicy;
+use App\SecurityAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -73,6 +74,7 @@ class SecurityController extends Controller
         $user = $request->user();
         DB::transaction(function () use ($user, $request) {
             $user->resetAccountPassword($request->password);
+            SecurityAudit::record('password.changed', $user, $user);
         });
         $request->session()->regenerate(true);
         $request->session()->put('auth.password_confirmed_at', now()->getTimestamp());

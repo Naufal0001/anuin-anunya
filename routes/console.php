@@ -5,6 +5,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\PasswordPolicy;
 use App\SchoolAccess;
+use App\SecurityAudit;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -35,6 +36,7 @@ Artisan::command('school:admin {email} {name}', function () {
         $admin->is_active = true;
         $admin->save();
         SchoolAccess::audit($admin, null, null);
+        SecurityAudit::record('account.created', $admin);
 
         return true;
     });
@@ -76,6 +78,7 @@ Artisan::command('school:reset-admin {email}', function () {
             return false;
         }
         $account->resetAccountPassword($password);
+        SecurityAudit::record('password.reset_console', $account);
 
         return true;
     });

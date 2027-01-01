@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('session/status', fn () => response()->json([
+        'remaining' => max(0, session('school.last_activity') + request()->user()->idleSeconds() - now()->getTimestamp()),
+    ])->header('Cache-Control', 'no-store'))->name('session.status');
+    Route::post('session/continue', fn () => response()->json(['remaining' => request()->user()->idleSeconds()]))->name('session.continue');
     Route::get('setup-two-factor', [SecurityController::class, 'setupTwoFactor'])
         ->middleware(RequirePassword::class)->name('two-factor.setup');
     Route::put('settings/password', [SecurityController::class, 'update'])->middleware('throttle:6,1')->name('user-password.update');
