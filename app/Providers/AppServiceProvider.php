@@ -40,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         Gate::define('manage-academic-years', fn (User $user) => SchoolAccess::role($user) === 'admin');
+        Gate::define('manage-students', fn (User $user) => SchoolAccess::role($user) === 'admin');
         Gate::define('manage-accounts', fn (User $user) => SchoolAccess::role($user) === 'admin');
         Gate::define('school-dashboard', SchoolAccess::dashboard(...));
         Gate::define('family-portal', fn (User $user) => SchoolAccess::role($user) === 'orang_tua');

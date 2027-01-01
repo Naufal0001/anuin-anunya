@@ -1,5 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarDays, Users, LayoutGrid, School } from 'lucide-react';
+import {
+    CalendarDays,
+    Users,
+    LayoutGrid,
+    School,
+    GraduationCap,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -39,6 +45,11 @@ export function AppSidebar() {
                 title: 'Kelas dan wali kelas',
                 href: '/classes',
                 icon: School,
+            },
+            {
+                title: 'Data siswa',
+                href: '/students',
+                icon: GraduationCap,
             },
             {
                 title: 'Akun dan izin',

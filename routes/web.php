@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\StudentController;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
@@ -63,6 +64,11 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
             Route::put('{year}/activate', 'activate')->whereNumber('year')->name('activate');
             Route::post('{year}/classes/{class}/placements', 'place')->whereNumber(['year', 'class'])->name('placements.store');
         });
+    Route::middleware('can:manage-students')->controller(StudentController::class)->group(function () {
+        Route::get('students', 'index')->name('students.index');
+        Route::post('students', 'save')->name('students.store');
+        Route::put('students/{student}', 'save')->whereNumber('student')->name('students.update');
+    });
     Route::middleware('can:manage-accounts')->group(function () {
         Route::get('permission-templates', [PermissionTemplateController::class, 'index'])->name('permission-templates.index');
         Route::put('permission-templates/{type}', [PermissionTemplateController::class, 'update'])->middleware('throttle:10,1')->name('permission-templates.update');

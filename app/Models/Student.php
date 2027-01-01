@@ -19,6 +19,28 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Student extends Model
 {
+    public static function resolveImportIdentity(?string $number, ?string $machineId): ?self
+    {
+        $number = trim($number ?? '');
+        $machineId = trim($machineId ?? '');
+        if ($number === '' && $machineId === '') {
+            return null;
+        }
+
+        $student = self::where('status', 'active')
+            ->when($number !== '', fn ($q) => $q->where('student_number', $number))
+            ->when($machineId !== '', fn ($q) => $q->where('biometric_user_id', $machineId))
+            ->first();
+
+        // Database collations may match identifiers that differ in case.
+        if (! $student || ($number !== '' && $student->student_number !== $number)
+            || ($machineId !== '' && $student->biometric_user_id !== $machineId)) {
+            return null;
+        }
+
+        return $student;
+    }
+
     /** @return BelongsTo<SchoolClass, $this> */
     public function schoolClass(): BelongsTo
     {
