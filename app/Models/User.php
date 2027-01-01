@@ -119,6 +119,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(SchoolClass::class, 'homeroom_teacher_id');
     }
 
+    /** @return HasMany<SchoolClass, $this> */
+    public function pendingHomeroomClasses(): HasMany
+    {
+        return $this->homeroomClasses()->whereHas('academicYear', fn ($q) => $q->whereDate('end_date', '>=', now('Asia/Jakarta')->toDateString()));
+    }
+
     /** @return HasMany<ParentStudent, $this> */
     public function parentStudents(): HasMany
     {

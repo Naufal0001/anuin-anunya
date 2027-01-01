@@ -17,10 +17,16 @@ export default function Dashboard({
             {role === 'admin' ? (
                 <section className="space-y-4 rounded-xl border p-6">
                     <h2 className="font-medium">Administrasi sekolah</h2>
-                    <p>Siapkan akun, atur peran, dan tinjau penugasan kelas.</p>
-                    <Button asChild>
-                        <Link href="/accounts">Kelola akun dan izin</Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild>
+                            <Link href="/accounts">Kelola akun dan izin</Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/permission-templates">
+                                Atur template izin
+                            </Link>
+                        </Button>
+                    </div>
                 </section>
             ) : (
                 <section>

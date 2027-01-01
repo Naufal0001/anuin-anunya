@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\PermissionTemplateController;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
 use Illuminate\Http\Request;
@@ -32,9 +33,13 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
     Route::get('portal', fn (Request $request) => Inertia::render('portal', ['childrenNames' => $request->user()->students()->orderBy('full_name')->pluck('full_name')]))->middleware('can:family-portal')->name('portal');
     Route::inertia('unassigned', 'unassigned')->name('unassigned');
     Route::middleware('can:manage-accounts')->group(function () {
+        Route::get('permission-templates', [PermissionTemplateController::class, 'index'])->name('permission-templates.index');
+        Route::put('permission-templates/{type}', [PermissionTemplateController::class, 'update'])->middleware('throttle:10,1')->name('permission-templates.update');
         Route::get('accounts', [AccountController::class, 'index'])->name('accounts.index');
-        Route::post('accounts', [AccountController::class, 'save'])->name('accounts.store');
-        Route::put('accounts/{user}', [AccountController::class, 'save'])->name('accounts.update');
+        Route::post('accounts', [AccountController::class, 'save'])->middleware('throttle:10,1')->name('accounts.store');
+        Route::delete('accounts/{user}/two-factor', [AccountController::class, 'resetTwoFactor'])->middleware('throttle:5,1')->name('accounts.two-factor.reset');
+        Route::put('accounts/{user}/password', [AccountController::class, 'resetPassword'])->middleware('throttle:10,1')->name('accounts.password');
+        Route::put('accounts/{user}', [AccountController::class, 'save'])->middleware('throttle:10,1')->name('accounts.update');
     });
 });
 require __DIR__.'/settings.php';

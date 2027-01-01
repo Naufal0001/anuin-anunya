@@ -15,6 +15,31 @@ class SchoolAccess
 
     const ACTIONS = ['view' => 'Daftar siswa', 'attendance.create' => 'Input presensi', 'attendance.edit' => 'Koreksi draf', 'attendance.verify' => 'Verifikasi', 'tardiness' => 'Keterlambatan', 'violation' => 'Pelanggaran', 'guidance' => 'Pembinaan', 'history' => 'Riwayat', 'reports' => 'Laporan'];
 
+    // Form defaults only. Authorization always uses the saved class permissions.
+    const PERMISSION_TEMPLATES = [
+        'duty_teacher' => ['view', 'attendance.create', 'tardiness', 'violation'],
+        'counselor' => ['view', 'violation', 'guidance', 'reports'],
+        'student_council' => [],
+        'homeroom_teacher' => ['view', 'attendance.create', 'attendance.verify', 'tardiness', 'violation', 'guidance', 'history', 'reports'],
+        'student_affairs' => ['view', 'attendance.verify', 'tardiness', 'violation', 'guidance', 'reports'],
+    ];
+
+    /** @return array<string, list<string>> */
+    public static function templates(): array
+    {
+        $templates = self::PERMISSION_TEMPLATES;
+        $latest = DB::table('permission_template_versions')
+            ->selectRaw('MAX(id)')->groupBy('officer_type');
+        $versions = DB::table('permission_template_versions')->whereIn('id', $latest)->get();
+        foreach ($versions as $version) {
+            if ($version->officer_type !== 'student_council' && isset($templates[$version->officer_type])) {
+                $templates[$version->officer_type] = json_decode($version->actions, true, flags: JSON_THROW_ON_ERROR);
+            }
+        }
+
+        return $templates;
+    }
+
     public static function role(User $user): ?string
     {
         return $user->is_active && ! $user->requiresTwoFactorSetup() && (! Features::enabled(Features::emailVerification()) || $user->hasVerifiedEmail()) ? $user->role?->code : null;
