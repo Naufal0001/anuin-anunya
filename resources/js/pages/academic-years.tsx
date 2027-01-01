@@ -38,24 +38,29 @@ const date = (d: string) =>
     });
 const range = (y: Summary) => date(y.start_date) + ' – ' + date(y.end_date);
 const selectStyle = 'block h-9 rounded-md border bg-background px-3 text-sm';
-type Mode = 'add' | 'edit' | 'activate' | 'delete' | 'class';
+type Mode = 'add' | 'edit' | 'activate' | 'delete' | 'class' | 'place';
 const titles = {
     add: 'Tambah semester',
     edit: 'Ubah semester',
     activate: 'Aktifkan semester',
     delete: 'Hapus semester',
     class: 'Tambah kelas',
+    place: 'Tempatkan siswa',
 };
 
 function Editor({
     mode,
     year,
     active,
+    destination,
+    today,
     close,
 }: {
     mode: Mode;
     year?: Year;
     active?: Summary;
+    destination?: Year['classes'][number];
+    today: string;
     close: () => void;
 }) {
     const edit = mode === 'edit' ? year : undefined;
@@ -67,6 +72,8 @@ function Editor({
         grade_level: '7',
         current_id: active?.id ?? null,
         confirm_empty: false,
+        student_number: '',
+        date: today,
     });
     const path = base + '/' + year?.id;
     const { data, setData } = form;
@@ -106,12 +113,16 @@ function Editor({
                                 grade_level,
                                 current_id,
                                 confirm_empty,
+                                student_number,
+                                date,
                             }) => {
                                 switch (mode) {
                                     case 'activate':
                                         return { current_id, confirm_empty };
                                     case 'class':
                                         return { name, grade_level };
+                                    case 'place':
+                                        return { student_number, date };
                                     case 'delete':
                                         return {};
                                     default:
@@ -125,6 +136,15 @@ function Editor({
                             },
                         );
                         switch (mode) {
+                            case 'place':
+                                form.post(
+                                    path +
+                                        '/classes/' +
+                                        destination?.id +
+                                        '/placements',
+                                    options,
+                                );
+                                break;
                             case 'add':
                                 form.post(base, options);
                                 break;
@@ -198,6 +218,47 @@ function Editor({
                                     />
                                 </label>
                             </div>
+                        </>
+                    )}
+                    {mode === 'place' && year && (
+                        <>
+                            <p>Kelas tujuan · {destination?.name}</p>
+                            <label className="block">
+                                NIS siswa aktif
+                                <Input
+                                    required
+                                    maxLength={30}
+                                    value={data.student_number}
+                                    onChange={(e) =>
+                                        setData(
+                                            'student_number',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <label className="block">
+                                Berlaku mulai
+                                <Input
+                                    type="date"
+                                    required
+                                    min={year.start_date}
+                                    max={
+                                        today < year.end_date
+                                            ? today
+                                            : year.end_date
+                                    }
+                                    value={data.date}
+                                    onChange={(e) =>
+                                        setData('date', e.target.value)
+                                    }
+                                />
+                            </label>
+                            <p className="text-sm text-muted-foreground">
+                                Penempatan sebelumnya berakhir paling lambat
+                                sehari sebelum tanggal ini. Perpindahan tidak
+                                mengubah transaksi yang sudah dicatat.
+                            </p>
                         </>
                     )}
                     {mode === 'class' && (
@@ -323,6 +384,7 @@ export default function AcademicYears({
     today: string;
 }) {
     const active = years.find((y) => y.is_active);
+    const [destination, setDestination] = useState<Year['classes'][number]>();
     const year = years.find((y) => y.id === selectedId) as Year | undefined;
     const [mode, setMode] = useState<Mode>();
     return (
@@ -501,6 +563,19 @@ export default function AcademicYears({
                                         <span>
                                             {c.students_count} siswa aktif
                                         </span>
+                                        {today >= year.start_date &&
+                                            today <= year.end_date && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        setDestination(c);
+                                                        setMode('place');
+                                                    }}
+                                                >
+                                                    Tempatkan siswa
+                                                </Button>
+                                            )}
                                     </li>
                                 ))}
                             </ul>
@@ -513,6 +588,8 @@ export default function AcademicYears({
                     mode={mode}
                     year={year}
                     active={active}
+                    today={today}
+                    destination={destination}
                     close={() => setMode(undefined)}
                 />
             )}

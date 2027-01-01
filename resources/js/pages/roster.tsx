@@ -1,15 +1,42 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 export default function Roster({
     name,
     students,
+    date,
+    start,
+    end,
+    historical,
 }: {
     name: string;
     students: string[];
+    date: string;
+    start: string;
+    end: string;
+    historical: boolean;
 }) {
     return (
         <main className="space-y-5 p-6">
             <Head title={name} />
-            <h1 className="text-2xl font-semibold">Siswa aktif · {name}</h1>
+            <h1 className="text-2xl font-semibold">
+                {historical ? 'Riwayat siswa' : 'Siswa aktif'} · {name}
+            </h1>
+            <label className="flex flex-wrap items-center gap-3">
+                Tanggal penempatan
+                <input
+                    className="rounded-md border px-3 py-2"
+                    type="date"
+                    min={start}
+                    max={end}
+                    defaultValue={date}
+                    key={date}
+                    onChange={(e) => {
+                        if (e.target.value && e.target.validity.valid)
+                            router.get(window.location.pathname, {
+                                date: e.target.value,
+                            });
+                    }}
+                />
+            </label>
             {students.length ? (
                 <ol className="list-inside list-decimal divide-y">
                     {students.map((student, i) => (
@@ -19,7 +46,7 @@ export default function Roster({
                     ))}
                 </ol>
             ) : (
-                <p>Belum ada siswa aktif.</p>
+                <p>Tidak ada siswa pada tanggal ini.</p>
             )}
         </main>
     );

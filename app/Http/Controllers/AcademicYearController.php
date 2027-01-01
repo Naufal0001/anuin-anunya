@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ActivateAcademicYear;
+use App\Actions\PlaceStudent;
 use App\Models\AcademicYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class AcademicYearController extends Controller
                         throw ValidationException::withMessages(['end_date' => 'Rentang baru tidak mencakup seluruh transaksi yang sudah tercatat.']);
                     }
                 }
+                $target->alignPlacements($data['start_date'], $data['end_date']);
             } else {
                 $target->is_active = false;
             }
@@ -71,6 +73,14 @@ class AcademicYearController extends Controller
     {
         $request->validate(['current_id' => 'present|nullable|integer', 'confirm_empty' => 'sometimes|boolean']);
         $activate($year, $request->integer('current_id'), $request->boolean('confirm_empty'), $request->user()->id);
+
+        return back();
+    }
+
+    public function place(Request $request, int $year, int $class, PlaceStudent $place): RedirectResponse
+    {
+        $data = $request->validate(['student_number' => 'required|string|max:30', 'date' => 'required|date_format:Y-m-d']);
+        $place($year, $class, $data['student_number'], $data['date']);
 
         return back();
     }

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property CarbonImmutable $start_date
@@ -27,7 +28,13 @@ class AcademicYear extends Model
     /** @return Collection<int,SchoolClass> */
     public function classReadiness()
     {
-        return $this->classes()->select(['id', 'name'])->withCount(['students' => fn ($q) => $q->where('status', 'active')])->orderBy('name')->get();
+        $date = $this->referenceDate();
+
+        return $this->classes()->select(['id', 'name'])->withCount([
+            'placedStudents as students_count' => fn ($q) => $q->where('students.status', 'active')
+                ->where('student_placements.start_date', '<=', $date)
+                ->where('student_placements.end_date', '>=', $date),
+        ])->orderBy('name')->get();
     }
 
     /** @return array<string, mixed> */
@@ -44,6 +51,23 @@ class AcademicYear extends Model
             'before_state' => $before ? json_encode($before, JSON_THROW_ON_ERROR) : null,
             'after_state' => $this->exists ? json_encode($this->auditState(), JSON_THROW_ON_ERROR) : null,
         ]);
+    }
+
+    public function referenceDate(): string
+    {
+        return max($this->start_date->toDateString(), min(now('Asia/Jakarta')->toDateString(), $this->end_date->toDateString()));
+    }
+
+    public function alignPlacements(string $start, string $end): void
+    {
+        $rows = DB::table('student_placements')->whereIn('class_id', $this->classes()->select('id'));
+        if ((clone $rows)->where(fn ($q) => $q->where('start_date', '>', $end)->orWhere('end_date', '<', $start))->exists()) {
+            throw ValidationException::withMessages(['end_date' => 'Rentang baru menghilangkan riwayat penempatan siswa.']);
+        }
+        $oldStart = $this->start_date->toDateString();
+        $oldEnd = $this->end_date->toDateString();
+        (clone $rows)->where('start_date', '<=', max($oldStart, $start))->update(['start_date' => $start]);
+        (clone $rows)->where('end_date', '>=', min($oldEnd, $end))->update(['end_date' => $end]);
     }
 
     /** @return array<string, string> */

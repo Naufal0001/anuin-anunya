@@ -112,6 +112,28 @@ class AcademicYearTest extends TestCase
         DB::table('academic_years')->where('id', $even->id)->update(['start_date' => '2026-12-31']);
     }
 
+    public function test_placement_history_and_transfer_cutoff(): void
+    {
+        $this->travelTo(now()->setDate(2026, 8, 15));
+        $this->withSession(['school.last_activity' => now()->timestamp]);
+        $year = AcademicYear::create(self::ODD + ['is_active' => true]);
+        $a = $year->classes()->create(['name' => 'A', 'grade_level' => 7]);
+        $b = $year->classes()->create(['name' => 'B', 'grade_level' => 7]);
+        $student = $a->students()->create(['full_name' => 'Ayu', 'student_number' => '001', 'gender' => 'female']);
+        $year->attendances()->create(['student_id' => $student->id, 'attendance_date' => '2026-08-09', 'status' => 'present']);
+        $url = "/academic-years/$year->id/classes/$b->id/placements";
+        $this->post($url, ['student_number' => '001', 'date' => '2026-08-09'])->assertSessionHasErrors('date');
+        $this->post($url, ['student_number' => '001', 'date' => '2026-08-10'])->assertSessionHasNoErrors();
+        $this->assertSame($b->id, $student->refresh()->class_id);
+        foreach ([[$a, '09', ['Ayu']], [$a, '10', []], [$b, '09', []], [$b, '10', ['Ayu']]] as [$class,$day,$expected]) {
+            $this->get("/classes/$class->id/students?date=2026-08-$day")->assertInertia(fn (AssertableInertia $p) => $p->where('students', $expected));
+        }
+        $this->put("/academic-years/$year->id", ['start_date' => '2026-08-10'] + self::ODD)->assertSessionHasErrors('end_date');
+        $student->update(['status' => 'inactive']);
+        $this->expectExceptionMessage('Siswa tidak aktif');
+        $year->attendances()->create(['student_id' => $student->id, 'attendance_date' => '2026-08-11', 'status' => 'present']);
+    }
+
     public function test_all_transaction_types_require_active_period_and_valid_date(): void
     {
         $year = AcademicYear::create(self::ODD);
