@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\PermissionTemplateController;
+use App\Http\Controllers\SchoolClassController;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
@@ -42,10 +43,17 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         $students = $schoolClass->placedStudents()->wherePivot('start_date', '<=', $date)->wherePivot('end_date', '>=', $date)
             ->when(! $historical, fn ($query) => $query->where('status', 'active'))->orderBy('full_name')->pluck('full_name');
 
-        return Inertia::render('roster', ['name' => $schoolClass->name, 'students' => $students, 'date' => $date, 'start' => $start, 'end' => $end, 'historical' => $historical]);
+        return Inertia::render('roster', ['name' => $schoolClass->name, 'students' => $students, 'date' => $date, 'start' => $start, 'end' => $end, 'historical' => $historical,
+            'manageUrl' => $request->user()->can('manage-academic-years') ? '/classes?year='.$year->id.'&date='.$date.'&place='.$schoolClass->id : null]);
     })->name('classes.students');
     Route::get('portal', fn (Request $request) => Inertia::render('portal', ['childrenNames' => $request->user()->students()->orderBy('full_name')->pluck('full_name')]))->middleware('can:family-portal')->name('portal');
     Route::inertia('unassigned', 'unassigned')->name('unassigned');
+    Route::middleware('can:manage-academic-years')->controller(SchoolClassController::class)->group(function () {
+        Route::get('classes', 'index')->name('classes.index');
+        Route::post('academic-years/{year}/classes', 'save')->whereNumber('year')->name('academic-years.classes.store');
+        Route::put('academic-years/{year}/classes/{class}', 'save')->whereNumber(['year', 'class'])->name('classes.update');
+        Route::delete('academic-years/{year}/classes/{class}', 'destroy')->whereNumber(['year', 'class'])->name('classes.destroy');
+    });
     Route::middleware('can:manage-academic-years')->prefix('academic-years')->name('academic-years.')
         ->controller(AcademicYearController::class)->group(function () {
             Route::get('/', 'index')->name('index');
@@ -53,7 +61,6 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
             Route::put('{year}', 'save')->whereNumber('year')->name('update');
             Route::delete('{year}', 'destroy')->whereNumber('year')->name('destroy');
             Route::put('{year}/activate', 'activate')->whereNumber('year')->name('activate');
-            Route::post('{year}/classes', 'addClass')->whereNumber('year')->name('classes.store');
             Route::post('{year}/classes/{class}/placements', 'place')->whereNumber(['year', 'class'])->name('placements.store');
         });
     Route::middleware('can:manage-accounts')->group(function () {

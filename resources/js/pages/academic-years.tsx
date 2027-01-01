@@ -532,6 +532,12 @@ export default function AcademicYears({
                             <h3 className="font-medium">
                                 Kelas dan siswa aktif
                             </h3>
+                            <Link
+                                className="text-sm underline"
+                                href={'/classes?year=' + year.id}
+                            >
+                                Kelola kelas dan wali
+                            </Link>
                             <Button
                                 variant="outline"
                                 size="sm"

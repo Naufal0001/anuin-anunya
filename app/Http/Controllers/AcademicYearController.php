@@ -99,20 +99,4 @@ class AcademicYearController extends Controller
 
         return back();
     }
-
-    public function addClass(Request $request, int $year): RedirectResponse
-    {
-        $request->merge(['name' => $request->string('name')->squish()->toString()]);
-        $data = $request->validate(['name' => 'required|string|max:30', 'grade_level' => 'required|integer|between:7,9'],
-            ['name.required' => 'Isi nama kelas.', 'name.max' => 'Nama maksimal 30 karakter.', 'grade_level.between' => 'Pilih tingkat 7–9.']);
-        DB::transaction(function () use ($year, $data) {
-            $target = AcademicYear::lockForUpdate()->findOrFail($year);
-            if ($target->classes()->whereRaw('LOWER(name) = ?', [mb_strtolower($data['name'])])->exists()) {
-                throw ValidationException::withMessages(['name' => 'Nama kelas sudah digunakan pada semester ini.']);
-            }
-            $target->classes()->create($data);
-        });
-
-        return back();
-    }
 }

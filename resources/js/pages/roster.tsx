@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 export default function Roster({
     name,
     students,
@@ -6,7 +6,9 @@ export default function Roster({
     start,
     end,
     historical,
+    manageUrl,
 }: {
+    manageUrl: string | null;
     name: string;
     students: string[];
     date: string;
@@ -46,7 +48,14 @@ export default function Roster({
                     ))}
                 </ol>
             ) : (
-                <p>Tidak ada siswa pada tanggal ini.</p>
+                <div>
+                    <p>Tidak ada siswa pada tanggal ini.</p>
+                    {manageUrl && (
+                        <Link className="underline" href={manageUrl}>
+                            Tambah siswa ke kelas
+                        </Link>
+                    )}
+                </div>
             )}
         </main>
     );

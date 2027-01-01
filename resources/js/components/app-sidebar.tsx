@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarDays, Users, LayoutGrid } from 'lucide-react';
+import { CalendarDays, Users, LayoutGrid, School } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -34,6 +34,11 @@ export function AppSidebar() {
                 title: 'Tahun ajaran',
                 href: '/academic-years',
                 icon: CalendarDays,
+            },
+            {
+                title: 'Kelas dan wali kelas',
+                href: '/classes',
+                icon: School,
             },
             {
                 title: 'Akun dan izin',

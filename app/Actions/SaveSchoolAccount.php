@@ -73,10 +73,14 @@ final class SaveSchoolAccount
     /** @param list<array{class_id:int, action:string}> $permissions */
     private function replacePermissions(User $account, array $permissions): void
     {
-        DB::table('class_permissions')->where('user_id', $account->id)->delete();
+        $existing = DB::table('class_permissions')->where('user_id', $account->id);
+        $generated = (clone $existing)->where('from_homeroom', true)->get()
+            ->keyBy(fn ($row) => $row->class_id.'/'.$row->action);
+        $existing->delete();
         $rows = [];
         foreach ($permissions as $permission) {
-            $rows[$permission['class_id'].'/'.$permission['action']] = ['user_id' => $account->id, 'class_id' => $permission['class_id'], 'action' => $permission['action']];
+            $key = $permission['class_id'].'/'.$permission['action'];
+            $rows[$key] = ['user_id' => $account->id, 'class_id' => $permission['class_id'], 'action' => $permission['action'], 'from_homeroom' => $generated->has($key)];
         }
         if ($rows) {
             DB::table('class_permissions')->insert(array_values($rows));
