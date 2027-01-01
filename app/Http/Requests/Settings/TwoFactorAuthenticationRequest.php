@@ -8,7 +8,17 @@ use Laravel\Fortify\InteractsWithTwoFactorState;
 
 class TwoFactorAuthenticationRequest extends FormRequest
 {
-    use InteractsWithTwoFactorState;
+    use InteractsWithTwoFactorState {
+        ensureStateIsValid as private checkFortifyState;
+    }
+
+    public function ensureStateIsValid(): void
+    {
+        // Keep the current QR code on a retry without flashing the submitted OTP.
+        if (! $this->session()->pull('two_factor_retry', false)) {
+            $this->checkFortifyState();
+        }
+    }
 
     /**
      * Get the validation rules that apply to the request.

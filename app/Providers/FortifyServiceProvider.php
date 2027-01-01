@@ -5,12 +5,14 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyUser;
@@ -49,11 +51,29 @@ class FortifyServiceProvider extends ServiceProvider
             if (! $user instanceof User || ! $provider->validateCredentials($user, $credentials) || ! $user->is_active) {
                 return null;
             }
+            auth()->guard()->setRememberDuration((int) ($user->idleSeconds() / 60));
+            if ($user->role?->code === 'admin') {
+                $request->merge(['remember' => false]);
+            }
             $provider->rehashPasswordIfRequired($user, $credentials);
 
             return $user;
         });
-        Passkeys::authorizeLoginUsing(fn (Request $request, PasskeyUser $user) => $user instanceof User && $user->is_active);
+        Passkeys::authorizeLoginUsing(function (Request $request, PasskeyUser $user): bool {
+            if (! $user instanceof User || ! $user->is_active) {
+                return false;
+            }
+            // A verified passkey replaces the password, not the admin's second factor.
+            if ($user->role?->code === 'admin' && $user->hasEnabledTwoFactorAuthentication()) {
+                $request->session()->put(['login.id' => $user->id, 'login.remember' => false]);
+                TwoFactorAuthenticationChallenged::dispatch($user);
+                throw new HttpResponseException($request->wantsJson()
+                    ? response()->json(['redirect' => route('two-factor.login')])
+                    : to_route('two-factor.login'));
+            }
+
+            return true;
+        });
     }
 
     /**
@@ -62,6 +82,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+            'canUsePasskeys' => Features::canManagePasskeys(),
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
         ]));
@@ -82,7 +103,12 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password', [
+            'passkeyRoutes' => Features::canManagePasskeys() ? [
+                'options' => route('passkey.confirm-options', absolute: false),
+                'submit' => route('passkey.confirm', absolute: false),
+            ] : null,
+        ]));
     }
 
     /**

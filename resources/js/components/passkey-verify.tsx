@@ -1,4 +1,3 @@
-import type { UrlMethodPair } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound } from 'lucide-react';
@@ -9,8 +8,8 @@ import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
     routes?: {
-        options: UrlMethodPair;
-        submit: UrlMethodPair;
+        options: string;
+        submit: string;
     };
     label?: string;
     loadingLabel?: string;
@@ -24,12 +23,7 @@ export default function PasskeyVerify({
     separator,
 }: Props = {}) {
     const { verify, isLoading, error, isSupported } = usePasskeyVerify({
-        ...(routes && {
-            routes: {
-                options: routes.options.url,
-                submit: routes.submit.url,
-            },
-        }),
+        ...(routes && { routes }),
         onSuccess: (response) => {
             router.visit(response.redirect ?? '/dashboard');
         },
@@ -51,8 +45,8 @@ export default function PasskeyVerify({
                 >
                     {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
                     {isLoading
-                        ? (loadingLabel ?? 'Authenticating...')
-                        : (label ?? 'Sign in with a passkey')}
+                        ? (loadingLabel ?? 'Memeriksa…')
+                        : (label ?? 'Masuk dengan passkey')}
                 </Button>
                 {error && (
                     <InputError message={error} className="text-center" />
@@ -65,7 +59,7 @@ export default function PasskeyVerify({
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
                     <span className="bg-background px-2 text-muted-foreground">
-                        {separator ?? 'Or continue with email'}
+                        {separator ?? 'Atau gunakan email'}
                     </span>
                 </div>
             </div>

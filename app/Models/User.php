@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -25,6 +27,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $username
  * @property string|null $phone_number
  * @property string|null $officer_type
+ * @property bool $must_setup_two_factor
  * @property bool $is_active
  * @property Carbon|null $last_login_at
  * @property Carbon|null $email_verified_at
@@ -55,8 +58,53 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_active' => 'boolean',
+            'must_setup_two_factor' => 'boolean',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged('email')) {
+                self::forgetResetTokens([$user->getRawOriginal('email'), $user->email]);
+            }
+        });
+    }
+
+    /** @param list<string> $addresses */
+    private static function forgetResetTokens(array $addresses): void
+    {
+        $broker = config('auth.defaults.passwords');
+        DB::table(config("auth.passwords.{$broker}.table"))->whereIn('email', $addresses)->delete();
+    }
+
+    public function idleSeconds(): int
+    {
+        return 60 * min((int) config('session.lifetime'), (int) config('auth.idle_minutes.'.($this->role->code ?? 'unknown'), 15));
+    }
+
+    public function requiresTwoFactorSetup(): bool
+    {
+        return $this->role?->code === 'admin' && ! $this->hasEnabledTwoFactorAuthentication();
+    }
+
+    /** Call inside a transaction with the account locked for update. */
+    public function resetAccountPassword(#[\SensitiveParameter] string $password): void
+    {
+        $this->password = Hash::make($password);
+        $this->revokeSessionsAndTokens();
+    }
+
+    public function revokeSessionsAndTokens(): void
+    {
+        $this->setRememberToken(null);
+        $this->save();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table'))->where('user_id', $this->id)->delete();
+        }
+        self::forgetResetTokens([$this->email]);
     }
 
     /** @return BelongsTo<Role, $this> */

@@ -8,23 +8,29 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
-import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    canUsePasskeys: boolean;
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({
+    status,
+    canResetPassword,
+    canUsePasskeys,
+}: Props) {
     return (
         <>
             <Head title="Masuk" />
 
-            <PasskeyVerify
-                label="Masuk dengan passkey"
-                separator="Atau gunakan email"
-            />
+            {canUsePasskeys && (
+                <PasskeyVerify
+                    label="Masuk dengan passkey"
+                    separator="Atau gunakan email"
+                />
+            )}
 
             <Form
                 {...store.form()}
@@ -54,7 +60,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                     <Label htmlFor="password">Kata sandi</Label>
                                     {canResetPassword && (
                                         <TextLink
-                                            href={request()}
+                                            href="/forgot-password"
                                             className="ml-auto text-sm"
                                             tabIndex={5}
                                         >
@@ -79,7 +85,9 @@ export default function Login({ status, canResetPassword }: Props) {
                                     name="remember"
                                     tabIndex={3}
                                 />
-                                <Label htmlFor="remember">Ingat saya</Label>
+                                <Label htmlFor="remember">
+                                    Ingat saya (kecuali admin)
+                                </Label>
                             </div>
 
                             <Button
@@ -95,7 +103,9 @@ export default function Login({ status, canResetPassword }: Props) {
                         </div>
 
                         <div className="text-center text-sm text-muted-foreground">
-                            Untuk mendapatkan akun, hubungi admin sekolah.
+                            {canResetPassword
+                                ? 'Untuk mendapatkan akun, hubungi admin sekolah.'
+                                : 'Lupa kata sandi atau belum punya akun? Hubungi admin sekolah.'}
                         </div>
                     </>
                 )}

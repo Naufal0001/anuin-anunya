@@ -5,6 +5,7 @@ namespace App;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Laravel\Fortify\Features;
 
 class SchoolAccess
 {
@@ -16,7 +17,7 @@ class SchoolAccess
 
     public static function role(User $user): ?string
     {
-        return $user->is_active && $user->hasVerifiedEmail() ? $user->role?->code : null;
+        return $user->is_active && ! $user->requiresTwoFactorSetup() && (! Features::enabled(Features::emailVerification()) || $user->hasVerifiedEmail()) ? $user->role?->code : null;
     }
 
     // A class belongs to exactly one academic year and semester.
@@ -27,7 +28,7 @@ class SchoolAccess
         return DB::table('class_permissions as p')->join('classes as c', 'c.id', '=', 'p.class_id')
             ->join('academic_years as y', 'y.id', '=', 'c.academic_year_id')
             ->where('p.user_id', $user->id)->whereIn('p.action', array_keys(self::ACTIONS))
-            ->where('y.is_active', true)->where('y.start_date', '<=', $today)->where('y.end_date', '>=', $today)
+            ->where('y.is_active', true)->whereDate('y.start_date', '<=', $today)->whereDate('y.end_date', '>=', $today)
             ->when(self::role($user) !== 'guru_petugas' || ! $user->officer_type || $user->officer_type === 'student_council', fn ($q) => $q->whereRaw('1=0'));
     }
 
@@ -38,7 +39,10 @@ class SchoolAccess
 
     public static function destination(User $user): string
     {
-        if (! $user->hasVerifiedEmail()) {
+        if ($user->requiresTwoFactorSetup()) {
+            return 'two-factor.setup';
+        }
+        if (Features::enabled(Features::emailVerification()) && ! $user->hasVerifiedEmail()) {
             return 'verification.notice';
         }
         if (self::role($user) === 'orang_tua') {

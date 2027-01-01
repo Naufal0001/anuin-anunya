@@ -5,6 +5,8 @@ namespace Tests\Feature\Settings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -13,15 +15,34 @@ class SecurityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_passkey_routes_and_authentication_pages_follow_configuration(): void
+    {
+        $enabled = Features::canManagePasskeys();
+        $this->assertTrue(Schema::hasTable('passkeys'));
+        foreach (['passkey.login-options', 'passkey.login', 'passkey.confirm-options', 'passkey.confirm',
+            'passkey.registration-options', 'passkey.store', 'passkey.destroy', 'well-known.passkeys'] as $route) {
+            $this->assertSame($enabled, Route::has($route), $route);
+        }
+
+        $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('canUsePasskeys', $enabled));
+        $this->actingAs(User::factory()->create())->get(route('password.confirm'))
+            ->assertInertia(fn (Assert $page) => $page->where('passkeyRoutes', $enabled ? [
+                'options' => '/passkeys/confirm/options',
+                'submit' => '/passkeys/confirm',
+            ] : null));
+        if (! $enabled) {
+            $this->get('/.well-known/passkey-endpoints')->assertNotFound();
+            $this->postJson('/passkeys/login')->assertNotFound();
+            $this->postJson('/user/passkeys')->assertNotFound();
+        }
+    }
+
     public function test_security_page_is_displayed()
     {
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
         Features::twoFactorAuthentication([
             'confirm' => true,
-            'confirmPassword' => true,
-        ]);
-        Features::passkeys([
             'confirmPassword' => true,
         ]);
 
@@ -32,7 +53,7 @@ class SecurityTest extends TestCase
             ->get(route('security.edit'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/security')
-                ->where('canManagePasskeys', true)
+                ->where('canManagePasskeys', Features::canManagePasskeys())
                 ->where('passkeys', [])
                 ->where('canManageTwoFactor', true)
                 ->where('twoFactorEnabled', false),
@@ -87,15 +108,15 @@ class SecurityTest extends TestCase
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'password',
-                'password' => 'new-password',
-                'password_confirmation' => 'new-password',
+                'password' => 'new-password-test',
+                'password_confirmation' => 'new-password-test',
             ]);
 
         $response
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('security.edit'));
 
-        $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+        $this->assertTrue(Hash::check('new-password-test', $user->refresh()->password));
     }
 
     public function test_correct_password_must_be_provided_to_update_password()
@@ -107,8 +128,8 @@ class SecurityTest extends TestCase
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'wrong-password',
-                'password' => 'new-password',
-                'password_confirmation' => 'new-password',
+                'password' => 'new-password-test',
+                'password_confirmation' => 'new-password-test',
             ]);
 
         $response

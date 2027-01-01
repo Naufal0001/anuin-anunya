@@ -5,20 +5,33 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
 
 class SecurityController extends Controller
 {
+    public function setupTwoFactor(TwoFactorAuthenticationRequest $request): Response|RedirectResponse
+    {
+        if (! $request->user()->requiresTwoFactorSetup()) {
+            return to_route('security.edit');
+        }
+
+        $request->ensureStateIsValid();
+
+        return Inertia::render('auth/setup-two-factor');
+    }
+
     /**
      * Show the user's security settings page.
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
         $props = [
+            'twoFactorRequired' => $request->user()->role?->code === 'admin',
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'canManagePasskeys' => Features::canManagePasskeys(),
             'passkeys' => Features::canManagePasskeys()
@@ -29,6 +42,7 @@ class SecurityController extends Controller
                     ->get()
                     ->map(fn ($passkey) => [
                         'id' => $passkey->id,
+                        'destroy_url' => route('passkey.destroy', $passkey->id, absolute: false),
                         'name' => $passkey->name,
                         'authenticator' => $passkey->authenticator,
                         'created_at_diff' => $passkey->created_at->diffForHumans(),
@@ -37,7 +51,8 @@ class SecurityController extends Controller
                     ->values()
                     ->all()
                 : [],
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'passwordMinimum' => PasswordPolicy::minimum($request->user()),
+            'passwordRules' => PasswordPolicy::strength($request->user())->toPasswordRulesString(),
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
@@ -55,11 +70,14 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
-        $request->user()->update([
-            'password' => $request->password,
-        ]);
+        $user = $request->user();
+        DB::transaction(function () use ($user, $request) {
+            $user->resetAccountPassword($request->password);
+        });
+        $request->session()->regenerate(true);
+        $request->session()->put('auth.password_confirmed_at', now()->getTimestamp());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kata sandi diperbarui.']);
 
         return back();
     }

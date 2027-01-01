@@ -1,6 +1,5 @@
 import { router } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
-import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 import Heading from '@/components/heading';
 import PasskeyItem from '@/components/passkey-item';
 import PasskeyRegistration from '@/components/passkey-register';
@@ -17,9 +16,9 @@ const EmptyState = () => {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
                 <KeyRound className="h-7 w-7 text-muted-foreground" />
             </div>
-            <p className="font-medium">No passkeys yet</p>
+            <p className="font-medium">Belum ada passkey</p>
             <p className="mt-1 text-sm text-muted-foreground">
-                Add a passkey to sign in without a password
+                Tambahkan passkey untuk masuk tanpa kata sandi.
             </p>
         </div>
     );
@@ -28,8 +27,8 @@ const EmptyState = () => {
 export default function ManagePasskeys(props: Props) {
     const passkeys = props.passkeys ?? [];
 
-    const handleDelete = (id: number, onError: () => void) => {
-        router.delete(destroy.url(id), {
+    const handleDelete = (passkey: Passkey, onError: () => void) => {
+        router.delete(passkey.destroy_url, {
             preserveScroll: true,
             onError,
         });
@@ -47,8 +46,8 @@ export default function ManagePasskeys(props: Props) {
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Passkeys"
-                description="Manage your passkeys for passwordless sign-in"
+                title="Passkey"
+                description="Kelola passkey untuk masuk tanpa kata sandi."
             />
 
             <div className="overflow-hidden rounded-lg border border-border">
@@ -57,7 +56,9 @@ export default function ManagePasskeys(props: Props) {
                         <PasskeyItem
                             key={passkey.id}
                             passkey={passkey}
-                            onDelete={handleDelete}
+                            onDelete={(_, onError) =>
+                                handleDelete(passkey, onError)
+                            }
                         />
                     ))
                 ) : (

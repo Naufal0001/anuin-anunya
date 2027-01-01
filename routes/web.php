@@ -7,10 +7,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Laravel\Fortify\Features;
 
 Route::get('/', fn (Request $request) => $request->user() ? to_route(SchoolAccess::destination($request->user())) : Inertia::render('welcome'))->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'verified'] : ['auth'])->group(function () {
     Route::get('dashboard', function (Request $request) {
         $user = $request->user();
         if ($user->can('family-portal')) {

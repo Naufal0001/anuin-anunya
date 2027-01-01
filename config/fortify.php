@@ -161,16 +161,13 @@ return [
     */
 
     'features' => [
-        Features::resetPasswords(),
-        Features::emailVerification(),
+        ...(env('AUTH_EMAIL_ENABLED', false) ? [Features::resetPasswords(), Features::emailVerification()] : []),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,
             // 'window' => 0
         ]),
-        Features::passkeys([
-            'confirmPassword' => true,
-        ]),
+        ...(env('AUTH_PASSKEYS_ENABLED', false) ? [Features::passkeys(['confirmPassword' => true])] : []),
     ],
 
 ];

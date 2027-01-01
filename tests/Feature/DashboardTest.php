@@ -20,7 +20,7 @@ class DashboardTest extends TestCase
     public function test_authenticated_users_can_visit_the_dashboard()
     {
         $this->seed();
-        $user = User::factory()->create(['role_id' => Role::whereCode('admin')->value('id')]);
+        $user = User::factory()->withTwoFactor()->create(['role_id' => Role::whereCode('admin')->value('id')]);
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
