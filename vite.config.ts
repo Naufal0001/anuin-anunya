@@ -13,6 +13,7 @@ export default defineConfig({
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
+                    optimizedFallbacks: false,
                     weights: [400, 500, 600],
                 }),
             ],
@@ -24,6 +25,24 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'react',
+                            test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                        },
+                        {
+                            name: 'inertia',
+                            test: /node_modules[\\/]@inertiajs[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     server: {
         watch: {
             ignored: [
