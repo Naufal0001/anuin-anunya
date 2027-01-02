@@ -28,10 +28,24 @@ class BiometricDeviceTest extends TestCase
         $this->seed();
         $this->actingAs(User::factory()->withTwoFactor()->create(['role_id' => Role::whereCode('admin')->sole()->id]));
         $year = AcademicYear::create(['name' => '2026/2027', 'semester' => 'odd', 'start_date' => '2026-07-01', 'end_date' => '2026-12-31', 'is_active' => true]);
+        DB::table('arrival_schedules')->insert(['academic_year_id' => $year->id, 'effective_date' => '2026-07-01', 'scheduled_time' => '07:00', 'tolerance' => 0]);
         $room = $year->classes()->create(['name' => 'VII A', 'grade_level' => 7]);
         foreach ([1, 2] as $i) {
             Student::create(['class_id' => $room->id, 'student_number' => "00$i", 'biometric_user_id' => "M0$i", 'full_name' => "Siswa $i", 'gender' => 'female', 'status' => 'active']);
         }
+    }
+
+    public function test_import_uses_the_schedule_effective_on_each_date(): void
+    {
+        DB::table('arrival_schedules')->update(['effective_date' => '2026-08-02']);
+        DB::table('arrival_schedules')->insert([
+            'academic_year_id' => AcademicYear::sole()->id,
+            'effective_date' => '2026-08-03', 'scheduled_time' => '07:00', 'tolerance' => 5,
+        ]);
+        $token = $this->preview("001,M01,2026-08-01,07:05,\n001,M01,2026-08-02,07:05,\n001,M01,2026-08-03,07:05,");
+        $log = $this->confirm($token);
+        $this->assertSame(1, $log->failed_records);
+        $this->assertSame(['late', 'present'], Attendance::orderBy('attendance_date')->pluck('status')->all());
     }
 
     private function preview(string $csv = self::SAMPLE, ?int $device = null): string

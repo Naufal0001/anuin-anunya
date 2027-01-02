@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\Role;
 use App\Models\SchoolClass;
+use App\Models\TardinessCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -32,9 +33,9 @@ class AttendanceTest extends TestCase
     {
         parent::setUp();
         $this->travelTo(now('UTC')->setDate(2026, 8, 3)->setTime(17, 5));
-        config(['attendance.arrival_cutoff' => '07:00']);
         $this->seed();
         $year = AcademicYear::create(['name' => '2026/2027', 'semester' => 'odd', 'start_date' => '2026-07-01', 'end_date' => '2026-12-31', 'is_active' => true]);
+        DB::table('arrival_schedules')->insert(['academic_year_id' => $year->id, 'effective_date' => '2026-07-01', 'scheduled_time' => '07:00', 'tolerance' => 0]);
         $this->room = $year->classes()->create(['name' => 'VII A', 'grade_level' => 7]);
         $this->url = route('attendance.index', $this->room);
         $a = $this->room->students()->create(['full_name' => 'Ana', 'student_number' => '001', 'gender' => 'female']);
@@ -106,7 +107,7 @@ class AttendanceTest extends TestCase
         $this->post($this->url, $this->first)->assertSessionHasNoErrors();
         $this->post($this->url, $this->second)->assertSessionHasNoErrors();
         $batch = $this->batch();
-        config(['attendance.arrival_cutoff' => '07:05']);
+        DB::table('arrival_schedules')->update(['tolerance' => 5]);
         $this->post($this->url.'/verify', $batch)->assertSessionHasErrors('conflict');
         $this->post($this->url.'/verify', $this->batch())->assertSessionHasErrors('items');
         $this->assertFalse(Attendance::where('is_verified', true)->exists());
@@ -145,5 +146,108 @@ class AttendanceTest extends TestCase
         $this->assertFalse(Attendance::where('is_verified', true)->exists());
         $this->post($this->url.'/verify', $this->batch())->assertSessionHasNoErrors();
         $this->put($edit, $data)->assertSessionHasErrors('conflict');
+    }
+
+    private function category(string $code, string $type = 'duration', ?int $min = 1, ?int $max = 10): array
+    {
+        return ['code' => $code, 'name' => $code, 'criteria_type' => $type, 'min_late_minutes' => $min, 'max_late_minutes' => $max, 'min_frequency_in_period' => $type === 'duration' ? null : 3, 'frequency_period_days' => $type === 'duration' ? null : 7, 'notify_parent' => $type === 'frequency', 'is_active' => true];
+    }
+
+    private function verified(string $arrival = '07:10'): string
+    {
+        $this->post($this->url, ['arrival' => $arrival] + $this->second)->assertSessionHasNoErrors();
+        $this->post($this->url.'/verify', $this->batch())->assertSessionHasNoErrors();
+
+        return route('tardiness.show', [$this->room, Attendance::where('student_id', $this->second['student'])->sole()]);
+    }
+
+    private function previous(string $date): void
+    {
+        Attendance::create(['student_id' => $this->second['student'], 'academic_year_id' => $this->room->academic_year_id, 'status' => 'late', 'attendance_date' => $date, 'check_in_time' => '07:01:00', 'source' => 'manual_input', 'is_verified' => true, 'verified_at' => now(), 'verified_by' => $this->teacher->id]);
+    }
+
+    public function test_tardiness_priority_frequency_window_and_single_parent_message(): void
+    {
+        TardinessCategory::create($this->category('D1'));
+        TardinessCategory::create($this->category('F3', 'frequency', null, null));
+        TardinessCategory::create($this->category('C', 'combined', 10, null));
+        $url = $this->verified('07:05');
+        $this->previous('2026-07-28');
+        $this->previous('2026-07-29');
+        $old = $this->get($url)->assertOk()->inertiaProps('preview');
+        $this->assertSame('D1', $old['category']['code']);
+        $this->previous('2026-08-03');
+        $this->post($url, ['reason' => 'Bus', 'version' => $old['version']])->assertSessionHasErrors('version');
+        $p = $this->get($url)->inertiaProps('preview');
+        $this->assertSame(3, $p['counts'][7]);
+        $this->assertSame('F3', $p['category']['code']);
+        $parent = User::factory()->create(['role_id' => Role::whereCode('orang_tua')->sole()->id]);
+        $parent->students()->attach($this->second['student'], ['relationship' => 'mother', 'is_primary_contact' => true]);
+        $this->post($url, ['version' => $p['version']])->assertSessionHasErrors('reason');
+        foreach ([1, 2] as $attempt) {
+            $this->post($url, ['reason' => 'Bus', 'version' => $p['version'], 'recorded_by' => $parent->id])->assertSessionHasNoErrors();
+        }
+        $this->assertDatabaseCount('tardiness_records', 1);
+        $this->assertDatabaseHas('tardiness_records', ['recorded_by' => $this->teacher->id, 'late_duration_minutes' => 5]);
+        $this->assertDatabaseCount('parent_notifications', 1);
+        $this->assertDatabaseHas('parent_notifications', ['parent_user_id' => $parent->id, 'delivery_status' => 'sent']);
+    }
+
+    public function test_tardiness_boundaries_and_combination(): void
+    {
+        TardinessCategory::create($this->category('D1'));
+        TardinessCategory::create($this->category('D2', 'duration', 11, null));
+        TardinessCategory::create($this->category('F3', 'frequency', null, null));
+        TardinessCategory::create($this->category('C', 'combined', 10, null));
+        $this->post($this->url, ['status' => 'late', 'arrival' => '07:11'] + $this->first);
+        $url = $this->verified();
+        $this->assertSame('D1', $this->get($url)->inertiaProps('preview.category.code'));
+        $other = route('tardiness.show', [$this->room, Attendance::where('student_id', $this->first['student'])->sole()]);
+        $this->assertSame('D2', $this->get($other)->inertiaProps('preview.category.code'));
+        $this->previous('2026-08-02');
+        $this->previous('2026-08-03');
+        $this->assertSame('C', $this->get($url)->inertiaProps('preview.category.code'));
+    }
+
+    public function test_tardiness_gaps_conflicts_and_access(): void
+    {
+        $this->post($this->url, $this->first);
+        $url = $this->verified();
+        $this->get(route('tardiness.show', [$this->room, Attendance::where('status', 'present')->sole()]))->assertNotFound();
+        $this->post($url, ['reason' => 'Bus', 'version' => 'invalid'])->assertSessionHasErrors('version');
+        foreach (['A', 'B'] as $code) {
+            TardinessCategory::create($this->category($code));
+        }
+        $this->assertStringContainsString('Beberapa', $this->get($url)->inertiaProps('preview.error'));
+        $this->post($url, ['reason' => 'Bus', 'version' => 'invalid'])->assertSessionHasErrors('version');
+        $this->assertDatabaseCount('tardiness_records', 0);
+        $this->assertDatabaseCount('parent_notifications', 0);
+        $this->assertDatabaseHas('attendances', ['status' => 'late', 'is_verified' => true]);
+        $this->actingAs($this->officer(['attendance.create']))->get($url)->assertForbidden();
+    }
+
+    public function test_tardiness_settings_and_schedule_snapshot(): void
+    {
+        DB::table('arrival_schedules')->delete();
+        $this->post($this->url, $this->second)->assertSessionHasErrors('arrival');
+        $this->get('/tardiness-settings')->assertForbidden();
+        $admin = User::factory()->withTwoFactor()->create(['role_id' => Role::whereCode('admin')->sole()->id]);
+        $this->actingAs($admin)->get('/tardiness-settings')->assertOk();
+        $schedule = ['academic_year_id' => $this->room->academic_year_id, 'effective_date' => self::DAY, 'scheduled_time' => '07:00', 'tolerance' => 5];
+        $this->post('/tardiness-settings/schedule', $schedule)->assertSessionHasNoErrors();
+        $path = '/tardiness-settings/categories';
+        $rule = ['notify_parent' => true] + $this->category('D1');
+        $this->post($path, $rule)->assertSessionHasNoErrors();
+        $this->post($path, $this->category('D2', 'duration', 10, null))->assertSessionHasErrors('criteria_type');
+        $this->actingAs($this->teacher)->post($this->url, ['arrival' => '07:05'] + $this->first)->assertSessionHasNoErrors();
+        $url = $this->verified();
+        $this->actingAs($admin)->post('/tardiness-settings/schedule', ['scheduled_time' => '07:15'] + $schedule)->assertSessionHasNoErrors();
+        $p = $this->actingAs($this->teacher)->get($url)->inertiaProps('preview');
+        $this->assertSame(10, $p['minutes']);
+        $this->post($url, ['version' => $p['version'], 'reason' => 'Bus'])->assertSessionHas('tardiness_result', fn ($r) => str_contains($r, 'Belum dikirim'));
+        $path .= '/'.TardinessCategory::sole()->id;
+        $this->actingAs($admin)->put($path, ['name' => 'Edited'] + $rule)->assertSessionHasErrors('code');
+        $this->put($path, ['is_active' => false] + $rule)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('tardiness_categories', ['name' => 'D1', 'is_active' => false]);
     }
 }
