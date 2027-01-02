@@ -25,6 +25,8 @@ class AttendanceController extends Controller
         $pending = $request->routeIs('classes.pending-tardiness');
         Gate::authorize('class-action', [$schoolClass->id, $pending ? 'tardiness' : 'attendance.verify']);
 
+        $request->validate(['q' => 'nullable|string|max:100']);
+        $search = $request->input('q');
         $drafts = DB::table('attendances as a')
             ->join('students as s', 's.id', 'a.student_id')
             ->join('student_placements as p', 'p.student_id', 'a.student_id')
@@ -34,10 +36,11 @@ class AttendanceController extends Controller
             ->where('a.is_verified', $pending)
             ->whereDate('a.attendance_date', '<=', now('Asia/Jakarta')->toDateString())
             ->when($pending, fn ($q) => $q->where('a.status', 'late')->whereNotExists(fn ($t) => $t->from('tardiness_records')->whereColumn('attendance_id', 'a.id')))
+            ->when($pending && filled($search), fn ($q) => $q->where(fn ($q) => $q->where('s.full_name', 'like', "%$search%")->orWhere('s.student_number', 'like', "%$search%")))
             ->orderBy('a.attendance_date')->orderBy('s.full_name')->orderBy('a.id')
-            ->paginate(30, ['a.id', 's.full_name', 's.student_number', 'a.attendance_date', 'a.check_in_time', 'a.check_out_time', 'a.status']);
+            ->paginate(30, ['a.id', 's.full_name', 's.student_number', 'a.attendance_date', 'a.check_in_time', 'a.check_out_time', 'a.status'])->withQueryString();
 
-        return Inertia::render('attendance-queue', ['pending' => $pending, 'room' => $schoolClass->name, 'roomId' => $schoolClass->id, 'drafts' => $drafts]);
+        return Inertia::render('attendance-queue', ['search' => $search, 'canInput' => $request->user()->can('class-action', [$schoolClass->id, 'attendance.create']), 'result' => $request->session()->get('tardiness_result'), 'pending' => $pending, 'room' => $schoolClass->name, 'roomId' => $schoolClass->id, 'drafts' => $drafts]);
     }
 
     public function index(Request $request, SchoolClass $schoolClass): Response

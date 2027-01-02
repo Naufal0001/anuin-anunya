@@ -15,7 +15,13 @@ export default function Queue({
     roomId,
     pending,
     drafts,
+    search,
+    canInput,
+    result,
 }: {
+    search: string | null;
+    canInput: boolean;
+    result: string | null;
     room: string;
     roomId: number;
     pending: boolean;
@@ -38,6 +44,53 @@ export default function Queue({
             <h1 className="text-2xl font-semibold">
                 {title} · {room}
             </h1>
+            {pending && (
+                <section className={panel}>
+                    {result && (
+                        <p
+                            role="status"
+                            className="rounded-lg bg-muted p-3 whitespace-pre-line"
+                        >
+                            {result}
+                        </p>
+                    )}
+                    <form className="flex flex-wrap gap-2">
+                        <input
+                            name="q"
+                            aria-label="NIS atau nama siswa"
+                            className="rounded-md border p-2"
+                            placeholder="NIS atau nama siswa"
+                            defaultValue={search ?? ''}
+                            maxLength={100}
+                        />
+                        <button className="rounded-md bg-primary px-4 text-primary-foreground">
+                            Cari
+                        </button>
+                        {search && (
+                            <Link
+                                className="self-center underline"
+                                href={`/classes/${roomId}/pending-tardiness`}
+                            >
+                                Reset
+                            </Link>
+                        )}
+                    </form>
+                    <p className="text-sm">
+                        Siswa belum muncul?{' '}
+                        {canInput ? (
+                            <Link
+                                href={`/classes/${roomId}/attendance`}
+                                className="underline"
+                            >
+                                Input presensi manual
+                            </Link>
+                        ) : (
+                            'Minta petugas mengisi presensi manual'
+                        )}{' '}
+                        dan pastikan status terlambat sudah diverifikasi.
+                    </p>
+                </section>
+            )}
             <section className={panel}>
                 <p>
                     {drafts.total}{' '}
@@ -98,7 +151,18 @@ export default function Queue({
                                             {d.check_out_time?.slice(0, 5) ??
                                                 '—'}
                                         </td>
-                                        <td>{labels[d.status]}</td>
+                                        <td>
+                                            {pending ? (
+                                                <Link
+                                                    className="font-medium underline"
+                                                    href={`/classes/${roomId}/tardiness/${d.id}`}
+                                                >
+                                                    Catat alasan
+                                                </Link>
+                                            ) : (
+                                                labels[d.status]
+                                            )}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

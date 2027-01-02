@@ -10,6 +10,8 @@ use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentParentController;
+use App\Http\Controllers\TardinessController;
+use App\Http\Controllers\TardinessSettingsController;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
@@ -46,6 +48,16 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         Route::post('verify', 'verify')->name('verify');
     });
     Route::get('classes/{schoolClass}/pending-tardiness', [AttendanceController::class, 'queue'])->name('classes.pending-tardiness');
+    Route::prefix('classes/{schoolClass}/tardiness/{attendance}')->whereNumber('attendance')->controller(TardinessController::class)->group(function () {
+        Route::get('/', 'show')->name('tardiness.show');
+        Route::post('/', 'store')->name('tardiness.store');
+    });
+    Route::middleware('can:manage-academic-years')->prefix('tardiness-settings')->controller(TardinessSettingsController::class)->group(function () {
+        Route::get('/', 'index')->name('tardiness.settings');
+        Route::post('schedule', 'schedule')->name('tardiness.schedule');
+        Route::post('categories', 'save')->name('tardiness.categories.store');
+        Route::put('categories/{category}', 'save')->whereNumber('category')->name('tardiness.categories.update');
+    });
     Route::get('classes/{schoolClass}/attendance-queue', [AttendanceController::class, 'queue'])->name('classes.attendance-queue');
 
     Route::get('classes/{schoolClass}/students', function (Request $request, SchoolClass $schoolClass) {

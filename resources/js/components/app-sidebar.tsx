@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     CalendarDays,
+    Clock3,
     Users,
     LayoutGrid,
     School,
@@ -41,6 +42,11 @@ export function AppSidebar() {
                 title: 'Tahun ajaran',
                 href: '/academic-years',
                 icon: CalendarDays,
+            },
+            {
+                title: 'Aturan keterlambatan',
+                href: '/tardiness-settings',
+                icon: Clock3,
             },
             {
                 title: 'Kelas dan wali kelas',
