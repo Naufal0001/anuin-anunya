@@ -29,7 +29,7 @@ final class PlaceStudent
             if ($previous && $previous->class_id === $classId) {
                 throw ValidationException::withMessages(['student_number' => 'Siswa sudah di kelas ini.']);
             }
-            foreach (['attendances' => 'attendance_date', 'tardinessRecords' => 'incident_date', 'violationRecords' => 'incident_datetime'] as $relation => $column) {
+            foreach (['attendances' => 'attendance_date', 'tardinessRecords' => 'incident_date', 'violationRecords' => 'incident_date'] as $relation => $column) {
                 if ($student->$relation()->whereDate($column, '>=', $date)->exists()) {
                     throw ValidationException::withMessages(['date' => 'Sudah ada transaksi sejak tanggal tersebut. Pilih tanggal setelah transaksi terakhir.']);
                 }

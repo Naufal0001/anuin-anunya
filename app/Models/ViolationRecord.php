@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
+    'submission_id',
+    'approved_parent_summary',
     'student_id',
     'academic_year_id',
     'violation_category_id',

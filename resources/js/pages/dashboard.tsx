@@ -79,6 +79,19 @@ export default function Dashboard({
                                     >
                                         Rekap presensi
                                     </Link>
+                                ) : ['violation', 'guidance'].includes(
+                                      t.action,
+                                  ) ? (
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/classes/' +
+                                            t.class_id +
+                                            '/violations'
+                                        }
+                                    >
+                                        {actions[t.action]}
+                                    </Link>
                                 ) : t.action === 'tardiness' ? (
                                     <Link
                                         className="underline"

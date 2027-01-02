@@ -12,6 +12,8 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentParentController;
 use App\Http\Controllers\TardinessController;
 use App\Http\Controllers\TardinessSettingsController;
+use App\Http\Controllers\ViolationCategoryController;
+use App\Http\Controllers\ViolationController;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
@@ -40,6 +42,17 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
             'actions' => SchoolAccess::ACTIONS,
         ]);
     })->name('dashboard');
+    Route::middleware('can:manage-academic-years')->prefix('violation-categories')->controller(ViolationCategoryController::class)->group(function () {
+        Route::get('/', 'index')->name('violation-categories.index');
+        Route::post('/', 'save')->name('violation-categories.store');
+        Route::put('{category}', 'save')->whereNumber('category')->name('violation-categories.update');
+    });
+    Route::prefix('classes/{schoolClass}/violations')->controller(ViolationController::class)->name('violations.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('{violation}', 'show')->whereNumber('violation')->name('show');
+        Route::patch('{violation}', 'update')->whereNumber('violation')->name('update');
+    });
     Route::get('attendance-recap', AttendanceRecapController::class)->name('attendance.recap');
     Route::prefix('classes/{schoolClass}/attendance')->controller(AttendanceController::class)->name('attendance.')->group(function () {
         Route::get('/', 'index')->name('index');
@@ -69,9 +82,9 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         $date = $request->input('date', $year->referenceDate());
         $historical = $date < now('Asia/Jakarta')->toDateString();
         $students = $schoolClass->placedStudents()->wherePivot('start_date', '<=', $date)->wherePivot('end_date', '>=', $date)
-            ->when(! $historical, fn ($query) => $query->where('status', 'active'))->orderBy('full_name')->pluck('full_name');
+            ->when(! $historical, fn ($query) => $query->where('status', 'active'))->orderBy('full_name')->get(['students.id', 'full_name', 'status']);
 
-        return Inertia::render('roster', ['name' => $schoolClass->name, 'students' => $students, 'date' => $date, 'start' => $start, 'end' => $end, 'historical' => $historical,
+        return Inertia::render('roster', ['name' => $schoolClass->name, 'students' => $students->pluck('full_name'), 'violationLinks' => $request->user()->can('class-action', [$schoolClass->id, 'violation']) && $date <= now('Asia/Jakarta')->toDateString() ? $students->map(fn ($s) => $s->status === 'active' ? route('violations.index', [$schoolClass, 'date' => $date, 'student' => $s->id]) : null) : [], 'date' => $date, 'start' => $start, 'end' => $end, 'historical' => $historical,
             'manageUrl' => $request->user()->can('manage-academic-years') ? '/classes?year='.$year->id.'&date='.$date.'&place='.$schoolClass->id : null]);
     })->name('classes.students');
     Route::middleware('can:family-portal')->controller(FamilyPortalController::class)->group(function () {

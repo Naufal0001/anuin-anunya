@@ -53,7 +53,7 @@ class AcademicYearController extends Controller
                 throw ValidationException::withMessages(['start_date' => "Rentang bertumpuk dengan {$other->name} {$semester}."]);
             }
             if ($target->exists) {
-                foreach (['attendances' => 'attendance_date', 'tardinessRecords' => 'incident_date', 'violationRecords' => 'incident_datetime'] as $relation => $column) {
+                foreach (['attendances' => 'attendance_date', 'tardinessRecords' => 'incident_date', 'violationRecords' => 'incident_date'] as $relation => $column) {
                     if ($target->$relation()->where(fn ($q) => $q->whereDate($column, '<', $data['start_date'])->orWhereDate($column, '>', $data['end_date']))->exists()) {
                         throw ValidationException::withMessages(['end_date' => 'Rentang baru tidak mencakup seluruh transaksi yang sudah tercatat.']);
                     }

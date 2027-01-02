@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 export default function Roster({
     name,
     students,
+    violationLinks,
     date,
     start,
     end,
@@ -11,6 +12,7 @@ export default function Roster({
     manageUrl: string | null;
     name: string;
     students: string[];
+    violationLinks: (string | null)[];
     date: string;
     start: string;
     end: string;
@@ -43,7 +45,15 @@ export default function Roster({
                 <ol className="list-inside list-decimal divide-y">
                     {students.map((student, i) => (
                         <li className="py-3" key={i}>
-                            {student}
+                            {student}{' '}
+                            {violationLinks[i] && (
+                                <Link
+                                    className="ml-3 text-sm underline"
+                                    href={violationLinks[i]}
+                                >
+                                    Catat pelanggaran
+                                </Link>
+                            )}
                         </li>
                     ))}
                 </ol>

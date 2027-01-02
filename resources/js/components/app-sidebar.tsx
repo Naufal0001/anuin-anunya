@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     CalendarDays,
     Clock3,
+    ClipboardList,
     Users,
     LayoutGrid,
     School,
@@ -47,6 +48,11 @@ export function AppSidebar() {
                 title: 'Aturan keterlambatan',
                 href: '/tardiness-settings',
                 icon: Clock3,
+            },
+            {
+                title: 'Kategori pelanggaran',
+                href: '/violation-categories',
+                icon: ClipboardList,
             },
             {
                 title: 'Kelas dan wali kelas',
