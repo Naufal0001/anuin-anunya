@@ -139,7 +139,9 @@ Aset hasil build sudah bisa digunakan. Saat mengedit React atau CSS, jalankan pe
 npm run dev
 ```
 
-Jika aplikasi mengirim pekerjaan ke antrean, jalankan `php artisan queue:listen --tries=1` di terminal terpisah.
+Untuk pemberitahuan wali dengan `QUEUE_CONNECTION=database`, jalankan `php artisan queue:listen --tries=1` di terminal terpisah selama aplikasi digunakan. Jika worker berhenti, pesan tetap berstatus **Dalam antrean** hingga worker berjalan kembali.
+
+Admin dapat membuka **Pemberitahuan wali → Gagal**, memeriksa kontak siswa, lalu mengonfirmasi penerima sebelum mengirim ulang. Wali membaca pesan melalui **Portal anak → Pesan**.
 
 ### Dengan server bawaan Laravel
 

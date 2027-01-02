@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'sent_at',
     'read_at',
     'created_by',
+    'attempt',
+    'failure_reason',
 ])]
 class ParentNotification extends Model
 {

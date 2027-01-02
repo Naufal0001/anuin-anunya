@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\NotifyParent;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\ViolationCategory;
@@ -114,23 +115,7 @@ class ViolationController extends Controller
                 return [$record->id, 'Kasus tersimpan. Pemberitahuan wali tidak diaktifkan.'];
             }
 
-            $parent = $student->primaryContact();
-            if (! $parent) {
-                return [$record->id, 'Kasus tersimpan. Pesan belum terkirim. Minta admin memeriksa wali utama aktif.'];
-            }
-            $record->parentNotifications()->create([
-                'student_id' => $student->id,
-                'parent_user_id' => $parent->id,
-                'created_by' => $actor,
-                'notification_type' => 'violation',
-                'channel' => 'in_app',
-                'title' => 'Pemberitahuan pelanggaran',
-                'message' => $student->full_name.' · '.$category->name.' · '.$incident->format('d-m-Y H:i').' WIB. '.($record->approved_parent_summary ?? ''),
-                'delivery_status' => 'sent',
-                'sent_at' => now(),
-            ]);
-
-            return [$record->id, 'Kasus tersimpan. Pemberitahuan terkirim ke portal wali.'];
+            return [$record->id, 'Kasus tersimpan. '.NotifyParent::queue($record)];
         }, 3);
 
         return to_route('violations.show', [$schoolClass, $id])->with('result', $result);

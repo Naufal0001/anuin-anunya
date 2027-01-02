@@ -302,6 +302,22 @@ export default function Portal(props: Props) {
                                                 </p>
                                                 <Button
                                                     size="sm"
+                                                    className="mr-2"
+                                                    onClick={() =>
+                                                        load(
+                                                            student,
+                                                            'discipline',
+                                                            {
+                                                                from: null,
+                                                                to: null,
+                                                            },
+                                                        )
+                                                    }
+                                                >
+                                                    Lihat kedisiplinan
+                                                </Button>
+                                                <Button
+                                                    size="sm"
                                                     variant="outline"
                                                     onClick={() =>
                                                         load(student, tab)

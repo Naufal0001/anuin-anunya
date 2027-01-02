@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ClassifyTardiness;
+use App\Actions\NotifyParent;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\SchoolClass;
-use App\Models\TardinessRecord;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,23 +54,11 @@ class TardinessController extends Controller
             }
             $actor = $request->user()->id;
             $record = $a->tardinessRecord()->create(['student_id' => $a->student_id, 'academic_year_id' => $a->academic_year_id, 'recorded_by' => $actor, 'incident_date' => $p['date'], 'scheduled_time' => $p['schedule']['time'].':00', 'arrival_time' => $p['arrival'].':00', 'late_duration_minutes' => $p['minutes'], 'frequency_counts' => $p['counts'], 'tardiness_category_id' => $p['category']['id'], 'reason' => $data['reason'], 'follow_up_action' => $data['follow_up_action'] ?? null]);
-            $status = $p['category']['notify_parent'] ? $this->notify($record, $actor) : 'Tidak diwajibkan oleh kategori.';
+            $status = $p['category']['notify_parent'] ? NotifyParent::queue($record) : 'Tidak diwajibkan oleh kategori.';
 
             return "Catatan {$p['category']['code']} tersimpan.\nPemberitahuan wali · ".$status;
         }, 3);
 
         return to_route('classes.pending-tardiness', $schoolClass)->with('tardiness_result', $result);
-    }
-
-    private function notify(TardinessRecord $record, int $actor): string
-    {
-        $student = $record->student()->lockForUpdate()->firstOrFail();
-        $parent = $student->primaryContact();
-        if (! $parent) {
-            return 'Belum dikirim. Minta admin memeriksa wali utama aktif.';
-        }
-        $record->parentNotifications()->create(['student_id' => $student->id, 'parent_user_id' => $parent->id, 'created_by' => $actor, 'notification_type' => 'tardiness', 'channel' => 'in_app', 'title' => 'Pemberitahuan keterlambatan', 'message' => $student->full_name.' datang terlambat '.$record->late_duration_minutes.' menit pada '.$record->incident_date->format('d-m-Y').'.', 'delivery_status' => 'sent', 'sent_at' => now()]);
-
-        return 'Terkirim ke portal wali.';
     }
 }

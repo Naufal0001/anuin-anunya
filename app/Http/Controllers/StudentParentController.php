@@ -95,6 +95,6 @@ class StudentParentController extends Controller
     {
         DB::table('parent_notifications')->where('student_id', $link->student_id)
             ->where('parent_user_id', $link->parent_user_id)->where('delivery_status', 'queued')
-            ->update(['delivery_status' => 'failed']);
+            ->update(['delivery_status' => 'failed', 'failure_reason' => 'Hubungan wali atau kontak utama berubah.']);
     }
 }

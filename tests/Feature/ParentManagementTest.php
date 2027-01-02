@@ -6,6 +6,8 @@ use App\Models\AcademicYear;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -40,6 +42,29 @@ class ParentManagementTest extends TestCase
         $this->b = $room->students()->create(['full_name' => 'Bima', 'gender' => 'male', 'student_number' => '002']);
     }
 
+    private function violationId(): int
+    {
+        $category = DB::table('violation_categories')->insertGetId(['category_group' => 'uniform', 'name' => 'Seragam', 'code' => 'S1']);
+
+        return DB::table('violation_records')->insertGetId(['student_id' => $this->a->id, 'academic_year_id' => $this->year->id, 'recorded_by' => $this->admin->id, 'violation_category_id' => $category, 'incident_datetime' => '2026-08-01 17:05:00', 'description' => 'private-description']);
+    }
+
+    public function test_message_requires_matching_incident_and_unique_delivery(): void
+    {
+        $fields = ['student_id' => $this->a->id, 'parent_user_id' => $this->parent->id, 'violation_record_id' => $this->violationId(), 'notification_type' => 'violation', 'title' => 'Test', 'message' => 'Test'];
+        foreach ([['student_id' => $this->b->id], ['violation_record_id' => null], ['notification_type' => 'tardiness']] as $invalid) {
+            try {
+                DB::table('parent_notifications')->insert($invalid + $fields);
+                $this->fail('Referensi kejadian tidak valid diterima.');
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('Referensi kejadian', $e->getMessage());
+            }
+        }
+        DB::table('parent_notifications')->insert($fields);
+        $this->expectException(UniqueConstraintViolationException::class);
+        DB::table('parent_notifications')->insert($fields);
+    }
+
     public function test_admin_search_link_validation_and_transfer(): void
     {
         $url = "/students/{$this->a->id}/parents";
@@ -53,7 +78,7 @@ class ParentManagementTest extends TestCase
         $this->post($url, $fields + ['parent_user_id' => $this->parent->id])->assertSessionHasErrors('parent_user_id');
         $this->post($url, ['is_primary_contact' => false, 'parent_user_id' => $this->other->id] + $fields)->assertSessionHasNoErrors();
         $this->get($url)->assertInertia(fn (Page $p) => $p->has('links', 2));
-        $queued = $this->a->parentNotifications()->create(['parent_user_id' => $this->parent->id, 'notification_type' => 'violation', 'title' => 'Test', 'message' => 'Test']);
+        $queued = $this->a->parentNotifications()->create(['parent_user_id' => $this->parent->id, 'notification_type' => 'violation', 'violation_record_id' => $this->violationId(), 'title' => 'Test', 'message' => 'Test']);
         $link = $this->other->parentStudents()->sole();
         $this->put("$url/$link->id", ['parent_user_id' => $this->other->id, 'relationship' => 'father'] + $fields)->assertSessionHasNoErrors();
         $this->assertSame('failed', $queued->refresh()->delivery_status);
@@ -94,7 +119,7 @@ class ParentManagementTest extends TestCase
     {
         $this->parent->students()->attach([$this->a->id, $this->b->id], ['relationship' => 'mother']);
         $this->other->students()->attach($this->a, ['relationship' => 'father', 'is_primary_contact' => false]);
-        $message = $this->a->parentNotifications()->create(['parent_user_id' => $this->parent->id, 'notification_type' => 'violation', 'title' => 'Test', 'message' => 'Pribadi', 'delivery_status' => 'sent', 'sent_at' => now()]);
+        $message = $this->a->parentNotifications()->create(['parent_user_id' => $this->parent->id, 'notification_type' => 'violation', 'violation_record_id' => $this->violationId(), 'title' => 'Test', 'message' => 'Pribadi', 'delivery_status' => 'sent', 'sent_at' => now()]);
         $read = "/portal/{$this->a->id}/messages/$message->id/read";
         $detail = "/portal?student={$this->a->id}&tab=messages&message=$message->id";
         $this->actingAs($this->other)->post($read)->assertNotFound();

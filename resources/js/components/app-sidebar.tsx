@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Bell,
     CalendarDays,
     Clock3,
     ClipboardList,
@@ -53,6 +54,11 @@ export function AppSidebar() {
                 title: 'Kategori pelanggaran',
                 href: '/violation-categories',
                 icon: ClipboardList,
+            },
+            {
+                title: 'Pemberitahuan wali',
+                href: '/parent-notifications',
+                icon: Bell,
             },
             {
                 title: 'Kelas dan wali kelas',

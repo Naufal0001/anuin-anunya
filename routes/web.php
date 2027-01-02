@@ -6,6 +6,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FamilyPortalController;
+use App\Http\Controllers\ParentNotificationController;
 use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StudentController;
@@ -90,6 +91,10 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
     Route::middleware('can:family-portal')->controller(FamilyPortalController::class)->group(function () {
         Route::get('portal', 'index')->name('portal');
         Route::post('portal/{student}/messages/{message}/read', 'read')->whereNumber(['student', 'message'])->name('portal.read');
+    });
+    Route::middleware('can:manage-students')->prefix('parent-notifications')->controller(ParentNotificationController::class)->group(function () {
+        Route::get('/', 'index')->name('parent-notifications.index');
+        Route::post('{id}/retry', 'retry')->whereNumber('id')->name('parent-notifications.retry');
     });
     Route::middleware('can:manage-students')->prefix('students/{student}/parents')->name('students.parents.')->controller(StudentParentController::class)->group(function () {
         Route::get('/', 'index')->name('index');
