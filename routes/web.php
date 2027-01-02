@@ -5,6 +5,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\BiometricDeviceController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FamilyPortalController;
 use App\Http\Controllers\ParentNotificationController;
 use App\Http\Controllers\PermissionTemplateController;
@@ -16,7 +17,6 @@ use App\Http\Controllers\TardinessController;
 use App\Http\Controllers\TardinessSettingsController;
 use App\Http\Controllers\ViolationCategoryController;
 use App\Http\Controllers\ViolationController;
-use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\SchoolAccess;
 use Illuminate\Http\Request;
@@ -28,22 +28,7 @@ use Laravel\Fortify\Features;
 Route::get('/', fn (Request $request) => $request->user() ? to_route(SchoolAccess::destination($request->user())) : Inertia::render('welcome'))->name('home');
 
 Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'verified'] : ['auth'])->group(function () {
-    Route::get('dashboard', function (Request $request) {
-        $user = $request->user();
-        if ($user->can('family-portal')) {
-            return to_route('portal');
-        }
-        if ($request->boolean('verified') && ! $user->can('school-dashboard')) {
-            return to_route('unassigned');
-        }
-        Gate::authorize('school-dashboard');
-
-        return Inertia::render('dashboard', [
-            'activeYear' => AcademicYear::where('is_active', true)->first(['name', 'semester']),
-            'tasks' => $user->can('manage-accounts') ? [] : SchoolAccess::scope($user)->orderBy('c.name')->get(['p.class_id', 'c.name', 'p.action']),
-            'actions' => SchoolAccess::ACTIONS,
-        ]);
-    })->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('reports', ReportController::class)->name('reports.index');
     Route::get('reports/export/{format}', ReportController::class)->whereIn('format', ['pdf', 'xlsx'])->middleware('signed')->name('reports.export');
     Route::middleware('can:manage-academic-years')->prefix('violation-categories')->controller(ViolationCategoryController::class)->group(function () {

@@ -147,6 +147,21 @@ class ViolationTest extends TestCase
         $this->assertCount(2, $this->get($this->url)->inertiaProps('cases'));
     }
 
+    public function test_dashboard_counts_local_incidents_instead_of_unique_students(): void
+    {
+        $this->post($this->url, $this->data)->assertSessionHasNoErrors();
+        $record = ViolationRecord::sole();
+        $this->post($this->url, ['submission_id' => (string) Str::uuid()] + $this->data)->assertSessionHasNoErrors();
+        $record->update(['status' => 'under_guidance']);
+        $this->assertSame(2, $this->get('/dashboard')->inertiaProps('summary.totals.open'));
+        $record->update(['status' => 'resolved']);
+        $summary = $this->get('/dashboard?metric=open')->assertOk()->inertiaProps('summary');
+        $this->assertSame(['cases' => 2, 'open' => 1], $summary['totals']);
+        $this->assertSame(1, $summary['details']['total']);
+        $this->assertSame('2026-07-01', $summary['details']['data'][0]['day']);
+        $this->assertArrayNotHasKey('description', $summary['details']['data'][0]);
+    }
+
     public function test_guidance_is_sequential_and_authorized(): void
     {
         $this->post($this->url, $this->data)->assertSessionHasNoErrors();

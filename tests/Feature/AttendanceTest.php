@@ -166,6 +166,55 @@ class AttendanceTest extends TestCase
         Attendance::create(['student_id' => $this->second['student'], 'academic_year_id' => $this->room->academic_year_id, 'status' => 'late', 'attendance_date' => $date, 'check_in_time' => '07:01:00', 'source' => 'manual_input', 'is_verified' => true, 'verified_at' => now(), 'verified_by' => $this->teacher->id]);
     }
 
+    public function test_dashboard_counts_only_verified_attendance_and_refreshes_after_recording(): void
+    {
+        TardinessCategory::create($this->category('D1'));
+        $this->post($this->url, $this->first)->assertSessionHasNoErrors();
+        $url = $this->verified();
+        $student = $this->room->students()->create(['full_name' => 'Cici', 'student_number' => '003', 'gender' => 'female']);
+        $this->room->students()->create(['full_name' => 'Dina', 'student_number' => '004', 'gender' => 'female']);
+        $this->post($this->url, ['student' => $student->id] + $this->second)->assertSessionHasNoErrors();
+        $path = '/dashboard?room='.$this->room->id;
+        $this->get($path.'&metric=late')->assertInertia(fn (Page $p) => $p->where('from', self::DAY)
+            ->where('summary.totals.attended', 2)->where('summary.totals.late', 1)
+            ->where('summary.totals.draft', 1)->where('summary.totals.missing', 1)
+            ->where('summary.totals.pending', 1)->where('summary.totals.notes', 0)
+            ->has('summary.details.data', 1)->where('summary.details.data.0.full_name', 'Bima'));
+        $this->assertSame('Dina', $this->get($path.'&metric=missing')->inertiaProps('summary.details.data.0.full_name'));
+        $this->post($url, ['reason' => 'Bus', 'version' => $this->get($url)->inertiaProps('preview.version')])->assertSessionHasNoErrors();
+        $this->get($path.'&metric=notes')->assertInertia(fn (Page $p) => $p->where('summary.totals.pending', 0)
+            ->where('summary.totals.notes', 1)->where('summary.totals.attended', 2)->has('summary.details.data', 1));
+    }
+
+    public function test_dashboard_scopes_each_indicator_to_permitted_classes(): void
+    {
+        $other = $this->room->academicYear->classes()->create(['name' => 'VII B', 'grade_level' => 7]);
+        $other->students()->create(['full_name' => 'Cici', 'student_number' => '003', 'gender' => 'female']);
+        $this->get('/dashboard?room='.$other->id)->assertForbidden();
+        DB::table('class_permissions')->insert(['user_id' => $this->teacher->id, 'class_id' => $other->id, 'action' => 'view']);
+        $this->get('/dashboard?metric=missing')->assertInertia(fn (Page $p) => $p->has('rooms', 2)
+            ->where('summary.totals.missing', 2)->has('summary.details.data', 2));
+        $this->get('/dashboard?metric=missing&room='.$other->id)->assertForbidden();
+        DB::table('class_permissions')->insert(['user_id' => $this->teacher->id, 'class_id' => $other->id, 'action' => 'attendance.verify']);
+        $this->get('/dashboard?metric=missing&room='.$other->id)->assertInertia(fn (Page $p) => $p
+            ->where('summary.totals.missing', 1)->where('summary.details.data.0.full_name', 'Cici')
+            ->missing('summary.totals.cases')->missing('summary.totals.notes'));
+    }
+
+    public function test_dashboard_range_and_permission_boundaries(): void
+    {
+        $this->previous('2026-08-03');
+        $this->previous('2026-08-02');
+        $this->get('/dashboard?from=2026-08-01&to=2026-08-04')->assertInertia(fn (Page $p) => $p
+            ->where('summary.totals.attended', 2)->missing('summary.totals.draft')->missing('summary.totals.pending')
+            ->where('summary.days.2026-08-01.attended', 0)->has('summary.days', 4));
+        $this->get('/dashboard?from=2026-07-01&to=2026-07-02')->assertInertia(fn (Page $p) => $p->where('summary.totals.attended', 0));
+        $this->get('/dashboard?from=2026-07-12&to=2026-07-11')->assertSessionHasErrors('to');
+        $this->get('/dashboard?room=999')->assertForbidden();
+        $this->actingAs($this->officer(['view']))->get('/dashboard?metric=late')->assertForbidden();
+        $this->get('/dashboard')->assertInertia(fn (Page $p) => $p->where('summary.totals', []));
+    }
+
     public function test_tardiness_priority_frequency_window_and_single_parent_message(): void
     {
         TardinessCategory::create($this->category('D1'));
