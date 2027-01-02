@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type Row array{line:int, student_id:?int, name:?string, date:string, arrival:string, departure:string, status:string, error:?string, skipped:bool, attendance_id:?int}
- * @phpstan-type Review array{year:int, device:?string, cutoff:string, rows:list<Row>}
+ * @phpstan-type Row array{line:int, student_id:?int, name:?string, date:string, arrival:string, departure:string, status:string, cutoff:?string, error:?string, skipped:bool, attendance_id:?int}
+ * @phpstan-type Review array{year:int, device:?string, rows:list<Row>}
  */
 final class AttendanceImport
 {
@@ -63,7 +63,7 @@ final class AttendanceImport
                 throw ValidationException::withMessages(['device_id' => 'Perangkat tidak ditemukan atau tidak aktif.']);
             }
         }
-        $cutoff = ArrivalRule::cutoff('file');
+        $schedules = [];
 
         $students = Student::whereIn('student_number', array_column($records, 0))
             ->orWhereIn('biometric_user_id', array_column($records, 1))
@@ -91,14 +91,16 @@ final class AttendanceImport
                 ! $placements->get($student->id)?->contains(fn ($p) => $p->start_date <= $date && $date <= $p->end_date) => 'Tidak ada kelas pada tanggal ini.',
                 default => null,
             };
+            $cutoff = $identityOrDateError ? null : ($schedules[$date] ??= ArrivalRule::schedule($year->id, $date) ?? [])['cutoff'] ?? null;
             $error = $identityOrDateError ?? match (true) {
+                ! $cutoff => 'Jadwal masuk belum diatur untuk tanggal ini.',
                 ! preg_match(ArrivalRule::TIME, $arrival) || ($departure !== '' && ! preg_match(ArrivalRule::TIME, $departure)) => 'Jam masuk wajib. Gunakan HH:mm.',
                 $departure !== '' && $departure < $arrival => 'Jam pulang mendahului jam masuk.',
                 default => null,
             };
             $rows[] = ['line' => $i + 2, 'student_id' => $student?->id, 'name' => $student?->full_name,
                 'date' => mb_substr($date, 0, 10), 'arrival' => mb_substr($arrival, 0, 5), 'departure' => mb_substr($departure, 0, 5),
-                'status' => ArrivalRule::status($arrival, $cutoff), 'error' => $error, 'skipped' => false, 'attendance_id' => null];
+                'cutoff' => $cutoff, 'status' => $cutoff ? ArrivalRule::status($arrival, $cutoff) : '', 'error' => $error, 'skipped' => false, 'attendance_id' => null];
             if (! $identityOrDateError) {
                 $groups[$student->id.'@'.$date][] = $i;
             }
@@ -132,7 +134,7 @@ final class AttendanceImport
             }
         }
 
-        return ['year' => $year->id, 'device' => $device ? $device->device_code.' · '.$device->device_name : null, 'cutoff' => $cutoff, 'rows' => $rows];
+        return ['year' => $year->id, 'device' => $device ? $device->device_code.' · '.$device->device_name : null, 'rows' => $rows];
     }
 
     /** @param Review $review */

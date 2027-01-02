@@ -54,17 +54,19 @@ class AttendanceController extends Controller
         $records = Attendance::whereIn('student_id', $students->modelKeys())->whereDate('attendance_date', $date)
             ->where('academic_year_id', $year->id)->withExists('tardinessRecord')->get()->keyBy('student_id');
 
+        $schedule = ArrivalRule::schedule($year->id, $date);
+
         return Inertia::render('attendance', [
             'room' => $schoolClass->id, 'rooms' => $permissions->unique('class_id')->values()->map(fn ($p) => ['id' => $p->class_id, 'name' => $p->name]),
             'actions' => $actions, 'recap' => $request->user()->can('class-action', [$schoolClass->id, 'reports']),
             'period' => $year->name.' · '.($year->semester === 'odd' ? 'Ganjil' : 'Genap'),
             'start' => $year->start_date->toDateString(), 'end' => $year->referenceDate(), 'date' => $date,
-            'cutoff' => config('attendance.arrival_cutoff'),
-            'rows' => $students->map(function ($student) use ($records) {
+            'cutoff' => $schedule['cutoff'] ?? null,
+            'rows' => $students->map(function ($student) use ($records, $schedule) {
                 $a = $records->get($student->id);
 
                 return ['student' => $student->id, 'name' => $student->full_name, 'nis' => $student->student_number, 'active' => $student->status === 'active',
-                    'id' => $a?->id, 'version' => $a ? $this->version($a) : null, 'verified' => (bool) $a?->is_verified,
+                    'id' => $a?->id, 'version' => $a ? $this->version($a, $schedule) : null, 'verified' => (bool) $a?->is_verified,
                     'pending' => $a?->is_verified && $a->status === 'late' && ! $a->getAttribute('tardiness_record_exists'),
                     'source' => $a?->source, ...$this->fields($a)];
             }),
@@ -87,15 +89,16 @@ class AttendanceController extends Controller
             'status' => $a?->status, 'notes' => $a?->notes];
     }
 
-    private function version(Attendance $a): string
+    /** @param array{time:string,cutoff:string}|null $schedule */
+    private function version(Attendance $a, ?array $schedule): string
     {
-        return hash('sha256', json_encode([$a->getRawOriginal('revision'), $a->id, $a->student_id, $a->source, $a->check_in_time, $a->check_out_time, $a->status, $a->notes, config('attendance.arrival_cutoff')], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$a->getRawOriginal('revision'), $a->id, $a->student_id, $a->source, $a->check_in_time, $a->check_out_time, $a->status, $a->notes, $schedule], JSON_THROW_ON_ERROR));
     }
 
     /** @param array<string,mixed> $data
      * @return array<string,mixed>
      */
-    private function validateFields(array $data): array
+    private function validateFields(array $data, ?string $cutoff): array
     {
         $away = in_array($data['status'] ?? null, ['excused', 'sick', 'absent'], true);
         $values = Validator::make($data, [
@@ -105,7 +108,10 @@ class AttendanceController extends Controller
             'notes' => [$away ? 'required' : 'nullable', 'string', 'max:2000'],
         ], ['status.*' => 'Pilih status yang sesuai.', 'arrival.*' => 'Isi jam masuk yang valid untuk kehadiran saja.',
             'departure.*' => 'Jam pulang hanya untuk kehadiran dan tidak boleh sebelum masuk.', 'notes.*' => 'Isi keterangan maksimal 2.000 karakter.'])->validate();
-        if (! $away && ArrivalRule::status($values['arrival'], ArrivalRule::cutoff()) !== $values['status']) {
+        if (! $away && ! $cutoff) {
+            throw ValidationException::withMessages(['arrival' => 'Jadwal belum tersedia. Hubungi admin untuk mengatur jam masuk.']);
+        }
+        if (! $away && ArrivalRule::status($values['arrival'], $cutoff) !== $values['status']) {
             throw ValidationException::withMessages(['status' => 'Status tidak sesuai dengan batas masuk. Muat ulang dan periksa jam masuk.']);
         }
 
@@ -128,10 +134,12 @@ class AttendanceController extends Controller
         Gate::authorize('class-action', [$room->id, $action]);
         $request->validate(['student' => 'required|integer|min:1', 'version' => $id ? 'required|string' : 'nullable',
             'reason' => $id ? 'required|string|max:1000' : 'nullable', ], ['reason.*' => 'Isi alasan koreksi maksimal 1.000 karakter.']);
-        $values = $this->validateFields($request->all());
+
         $student = $request->integer('student');
-        DB::transaction(function () use ($request, $room, $id, $action, $values, $student) {
+        DB::transaction(function () use ($request, $room, $id, $action, $student) {
             $date = $this->lockContext($request, $room, $action, [$student]);
+            $schedule = ArrivalRule::schedule($room->academic_year_id, $date);
+            $values = $this->validateFields($request->all(), $schedule['cutoff'] ?? null);
             $a = Attendance::where('student_id', $student)->whereDate('attendance_date', $date)->lockForUpdate()->first();
             if ($id === null) {
                 if ($a) {
@@ -139,7 +147,7 @@ class AttendanceController extends Controller
                 }
                 $a = new Attendance(['student_id' => $student, 'academic_year_id' => $room->academic_year_id, 'attendance_date' => $date, 'source' => 'manual_input']);
             } else {
-                if (! $a || $a->id !== $id || $a->academic_year_id !== $room->academic_year_id || $a->is_verified || $this->version($a) !== $request->input('version')) {
+                if (! $a || $a->id !== $id || $a->academic_year_id !== $room->academic_year_id || $a->is_verified || $this->version($a, $schedule) !== $request->input('version')) {
                     $this->conflict();
                 }
                 if (($a->check_in_time || $a->check_out_time) && empty($values['arrival'])) {
@@ -161,15 +169,16 @@ class AttendanceController extends Controller
         $items = $request->validate(['items' => 'required|array|min:1', 'items.*.id' => 'required|integer|distinct', 'items.*.student' => 'required|integer|distinct', 'items.*.version' => 'required|string'])['items'];
         DB::transaction(function () use ($request, $schoolClass, $items) {
             $date = $this->lockContext($request, $schoolClass, 'attendance.verify', array_column($items, 'student'));
+            $schedule = ArrivalRule::schedule($schoolClass->academic_year_id, $date);
             $rows = Attendance::whereIn('id', array_column($items, 'id'))->whereDate('attendance_date', $date)
                 ->where('academic_year_id', $schoolClass->academic_year_id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($items as $item) {
                 $a = $rows->get((int) $item['id']);
-                if (! $a || $a->is_verified || $a->student_id !== (int) $item['student'] || $this->version($a) !== $item['version']) {
+                if (! $a || $a->is_verified || $a->student_id !== (int) $item['student'] || $this->version($a, $schedule) !== $item['version']) {
                     $this->conflict();
                 }
                 try {
-                    $this->validateFields($this->fields($a));
+                    $this->validateFields($this->fields($a), $schedule['cutoff'] ?? null);
                 } catch (ValidationException $e) {
                     throw ValidationException::withMessages(['items' => "Periksa draf #{$a->id}. ".$e->getMessage()]);
                 }
@@ -178,7 +187,8 @@ class AttendanceController extends Controller
             foreach ($rows as $a) {
                 $a->fill(['is_verified' => true, 'verified_by' => $request->user()->id, 'verified_at' => $time]);
                 if ($a->check_in_time) {
-                    $a->arrival_cutoff = ArrivalRule::cutoff().':00';
+                    $a->scheduled_time = $schedule['time'].':00';
+                    $a->arrival_cutoff = $schedule['cutoff'].':00';
                 }
                 $this->persist($a, $request->user()->id, 'verify');
             }

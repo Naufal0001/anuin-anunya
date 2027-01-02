@@ -242,7 +242,11 @@ function Editor({
                         </label>
                     )}
                     <Errors errors={generalErrors} />
-                    <Button disabled={form.processing}>Simpan draf</Button>
+                    <Button
+                        disabled={form.processing || (attending && !cutoff)}
+                    >
+                        Simpan draf
+                    </Button>
                 </form>
             </DialogContent>
         </Dialog>

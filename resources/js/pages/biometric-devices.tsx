@@ -37,13 +37,14 @@ type Preview = {
     filename: string;
     token: string;
     device: string | null;
-    cutoff: string;
+
     rows: {
         line: number;
         name: string | null;
         date: string;
         arrival: string;
         departure: string;
+        cutoff: string | null;
         status: string;
         error: string | null;
         skipped: boolean;
@@ -176,8 +177,8 @@ function Review({ preview }: { preview: Preview }) {
                 Pratinjau · {preview.filename}
             </h2>
             <p className="text-sm">
-                {preview.device ?? 'Tanpa perangkat'} · Batas masuk{' '}
-                {preview.cutoff} WIB · Berlaku 15 menit
+                {preview.device ?? 'Tanpa perangkat'} · Jadwal sesuai tanggal
+                (WIB) · Berlaku 15 menit
             </p>
             <Counts
                 total={preview.rows.length}
@@ -220,7 +221,14 @@ function Review({ preview }: { preview: Preview }) {
                                     <td className="whitespace-nowrap">
                                         {r.date}
                                     </td>
-                                    <td>{r.arrival}</td>
+                                    <td>
+                                        {r.arrival}
+                                        {r.cutoff && (
+                                            <small className="block">
+                                                Batas {r.cutoff}
+                                            </small>
+                                        )}
+                                    </td>
                                     <td>{r.departure || '—'}</td>
                                     <td
                                         className={
