@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FamilyPortalController;
 use App\Http\Controllers\PermissionTemplateController;
@@ -36,6 +38,16 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
             'actions' => SchoolAccess::ACTIONS,
         ]);
     })->name('dashboard');
+    Route::get('attendance-recap', AttendanceRecapController::class)->name('attendance.recap');
+    Route::prefix('classes/{schoolClass}/attendance')->controller(AttendanceController::class)->name('attendance.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{attendance}', 'update')->whereNumber('attendance')->name('update');
+        Route::post('verify', 'verify')->name('verify');
+    });
+    Route::get('classes/{schoolClass}/pending-tardiness', [AttendanceController::class, 'queue'])->name('classes.pending-tardiness');
+    Route::get('classes/{schoolClass}/attendance-queue', [AttendanceController::class, 'queue'])->name('classes.attendance-queue');
+
     Route::get('classes/{schoolClass}/students', function (Request $request, SchoolClass $schoolClass) {
         Gate::authorize('class-action', [$schoolClass->id, 'view']);
         $year = $schoolClass->academicYear;

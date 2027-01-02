@@ -31,6 +31,9 @@ export default function Dashboard({
                     </p>
                     <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline">
+                            <Link href="/attendance-recap">Rekap presensi</Link>
+                        </Button>
+                        <Button asChild variant="outline">
                             <Link href="/academic-years">
                                 Tahun ajaran dan semester
                             </Link>
@@ -55,7 +58,39 @@ export default function Dashboard({
                                 className="flex gap-6 py-3"
                             >
                                 <strong>{t.name}</strong>
-                                {t.action === 'view' ? (
+                                {t.action.startsWith('attendance.') ? (
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/classes/' +
+                                            t.class_id +
+                                            '/attendance'
+                                        }
+                                    >
+                                        Presensi harian · {actions[t.action]}
+                                    </Link>
+                                ) : t.action === 'reports' ? (
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/attendance-recap?room=' +
+                                            t.class_id
+                                        }
+                                    >
+                                        Rekap presensi
+                                    </Link>
+                                ) : t.action === 'tardiness' ? (
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/classes/' +
+                                            t.class_id +
+                                            '/pending-tardiness'
+                                        }
+                                    >
+                                        Keterlambatan tanpa catatan
+                                    </Link>
+                                ) : t.action === 'view' ? (
                                     <Link
                                         className="underline"
                                         href={
