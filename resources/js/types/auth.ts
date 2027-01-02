@@ -9,6 +9,7 @@ export type User = {
 };
 
 export type Auth = {
+    canOpenReports: boolean;
     user: User;
     role: string | null;
     idleSeconds: number | null;

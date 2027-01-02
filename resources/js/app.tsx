@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -7,6 +7,18 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// Refresh scoped data when returning through browser history.
+if (typeof window !== 'undefined') {
+    router.on('navigate', ({ detail }) => {
+        if (
+            detail.type === 'history' &&
+            ['dashboard', 'reports', 'portal'].includes(detail.page.component)
+        ) {
+            router.reload();
+        }
+    });
+}
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

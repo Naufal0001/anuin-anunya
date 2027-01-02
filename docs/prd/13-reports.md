@@ -6,7 +6,9 @@
 
 ## Kondisi saat ini
 
-[Student](../../app/Models/Student.php) dan [AcademicYear](../../app/Models/AcademicYear.php) memiliki relasi ke presensi, keterlambatan dan pelanggaran. Belum ada halaman linimasa gabungan, pengolah rekap atau ekspor. Tabel transaksi menyimpan periode dan siswa, sedangkan kelas historis perlu ditentukan melalui usulan penempatan di modul siswa.
+Menu **Laporan dan riwayat** di `/reports` menyediakan rekap dan ekspor PDF serta Excel untuk admin dan petugas dengan izin `reports`. Izin `history` membuka linimasa internal secara terpisah. Jika cakupan kedua izin berbeda, linimasa dari rekap hanya memuat kejadian di kelas dengan kedua izin. Pilih **Riwayat siswa** untuk melihat seluruh kelas dengan izin riwayat. Portal wali menampilkan ringkasan yang disetujui untuk anak tertaut.
+
+Rekap memakai penempatan pada tanggal kejadian. Unduhan menghitung ulang semua halaman sesuai filter dan memeriksa kembali izin pengguna. Atur nama sekolah melalui `SCHOOL_NAME`. Jalankan `php artisan test --filter=ReportTest` untuk menguji rekap, batas waktu WIB, perpindahan kelas, hak akses, dan ekspor.
 
 ## Kebutuhan fungsional
 

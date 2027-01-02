@@ -8,6 +8,7 @@ use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FamilyPortalController;
 use App\Http\Controllers\ParentNotificationController;
 use App\Http\Controllers\PermissionTemplateController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentParentController;
@@ -43,6 +44,8 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
             'actions' => SchoolAccess::ACTIONS,
         ]);
     })->name('dashboard');
+    Route::get('reports', ReportController::class)->name('reports.index');
+    Route::get('reports/export/{format}', ReportController::class)->whereIn('format', ['pdf', 'xlsx'])->middleware('signed')->name('reports.export');
     Route::middleware('can:manage-academic-years')->prefix('violation-categories')->controller(ViolationCategoryController::class)->group(function () {
         Route::get('/', 'index')->name('violation-categories.index');
         Route::post('/', 'save')->name('violation-categories.store');

@@ -40,6 +40,8 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
+                'canOpenReports' => $request->user() && (SchoolAccess::role($request->user()) === 'admin'
+                    || SchoolAccess::scope($request->user())->whereIn('p.action', ['reports', 'history'])->exists()),
                 'user' => $request->user()?->only(['id', 'name', 'email', 'email_verified_at']),
                 'role' => $request->user()?->role?->code,
                 'idleSeconds' => $request->user()?->idleSeconds(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\DisciplineTimeline;
 use App\Models\ParentNotification;
 use App\Models\Student;
 use App\Models\User;
@@ -57,17 +58,11 @@ class FamilyPortalController extends Controller
         $start = $from ? CarbonImmutable::parse($from, 'Asia/Jakarta')->utc() : null;
         $end = $to ? CarbonImmutable::parse($to, 'Asia/Jakarta')->addDay()->utc() : null;
         if ($tab === 'discipline') {
-            $late = $dates(DB::table('tardiness_records as t')->join('tardiness_categories as c', 't.tardiness_category_id', '=', 'c.id')
-                ->where('t.student_id', $id), 'incident_date')->get(['incident_date', 'arrival_time', 'c.name', 'late_duration_minutes', 't.approved_parent_summary'])
-                ->map(fn ($row) => ['date' => substr($row->incident_date, 0, 10).' '.substr($row->arrival_time, 0, 5), 'category' => $row->name, 'minutes' => $row->late_duration_minutes, 'summary' => $row->approved_parent_summary]);
-            $violations = DB::table('violation_records as v')->join('violation_categories as c', 'v.violation_category_id', '=', 'c.id')
-                ->where('v.student_id', $id)
-                ->when($start, fn ($q) => $q->where('incident_datetime', '>=', $start))
-                ->when($end, fn ($q) => $q->where('incident_datetime', '<', $end))
-                ->get(['incident_datetime', 'c.name', 'v.approved_parent_summary'])
-                ->map(fn ($row) => ['date' => CarbonImmutable::parse($row->incident_datetime, 'UTC')->setTimezone('Asia/Jakarta')->format('Y-m-d H:i'), 'category' => $row->name, 'minutes' => null, 'summary' => $row->approved_parent_summary]);
-
-            return ['items' => $late->concat($violations)->sortByDesc('date')->values()];
+            return ['items' => DisciplineTimeline::merge(
+                $dates(DB::table('tardiness_records as r')->where('r.student_id', $id), 'r.incident_date'),
+                $dates(DB::table('violation_records as r')->where('r.student_id', $id), 'r.incident_date'),
+                true
+            )];
         }
         $inbox = $this->inbox($user, $id)
             ->when($start, fn ($q) => $q->where('sent_at', '>=', $start))

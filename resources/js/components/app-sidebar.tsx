@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Bell,
+    ChartColumn,
     CalendarDays,
     Clock3,
     ClipboardList,
@@ -25,7 +26,7 @@ import {
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
-    const { role, landing } = usePage().props.auth;
+    const { role, landing, canOpenReports } = usePage().props.auth;
     const mainNavItems: NavItem[] = [
         {
             title:
@@ -38,6 +39,12 @@ export function AppSidebar() {
             icon: LayoutGrid,
         },
     ];
+    if (canOpenReports)
+        mainNavItems.push({
+            title: 'Laporan dan riwayat',
+            href: '/reports',
+            icon: ChartColumn,
+        });
     if (role === 'admin')
         mainNavItems.push(
             {
