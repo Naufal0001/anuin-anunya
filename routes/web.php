@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BiometricDeviceController;
 use App\Http\Controllers\FamilyPortalController;
 use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\SchoolClassController;
@@ -60,6 +61,16 @@ Route::middleware(Features::enabled(Features::emailVerification()) ? ['auth', 'v
         Route::delete('{link}', 'destroy')->whereNumber('link')->name('destroy');
     });
     Route::inertia('unassigned', 'unassigned')->name('unassigned');
+    Route::middleware('can:manage-devices')->prefix('biometric-devices')->name('devices.')->controller(BiometricDeviceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'save')->name('store');
+        Route::put('{device}', 'save')->whereNumber('device')->name('update');
+        Route::get('template', 'template')->name('template');
+        Route::post('preview', 'preview')->middleware('throttle:15,1')->name('preview');
+        Route::post('confirm', 'confirm')->name('confirm');
+        Route::delete('preview', 'cancel')->name('cancel');
+        Route::get('imports/{log}', 'results')->whereNumber('log')->name('results');
+    });
     Route::middleware('can:manage-academic-years')->controller(SchoolClassController::class)->group(function () {
         Route::get('classes', 'index')->name('classes.index');
         Route::post('academic-years/{year}/classes', 'save')->whereNumber('year')->name('academic-years.classes.store');

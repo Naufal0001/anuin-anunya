@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property list<array{line:int,error:?string,skipped:bool,attendance_id:?int}>|null $row_results */
 #[Fillable([
     'device_id',
     'triggered_by',
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'total_records',
     'success_records',
     'failed_records',
+    'skipped_records',
+    'row_results',
     'status',
     'error_message',
     'synced_at',
@@ -32,6 +35,8 @@ class AttendanceSyncLog extends Model
             'total_records' => 'integer',
             'success_records' => 'integer',
             'failed_records' => 'integer',
+            'skipped_records' => 'integer',
+            'row_results' => 'array',
             'synced_at' => 'datetime',
         ];
     }

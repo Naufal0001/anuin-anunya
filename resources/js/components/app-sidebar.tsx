@@ -5,6 +5,7 @@ import {
     LayoutGrid,
     School,
     GraduationCap,
+    Fingerprint,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -50,6 +51,11 @@ export function AppSidebar() {
                 title: 'Data siswa',
                 href: '/students',
                 icon: GraduationCap,
+            },
+            {
+                title: 'Perangkat biometrik',
+                href: '/biometric-devices',
+                icon: Fingerprint,
             },
             {
                 title: 'Akun dan izin',
