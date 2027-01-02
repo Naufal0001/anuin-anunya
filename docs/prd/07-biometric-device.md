@@ -8,7 +8,7 @@
 
 Admin membuka **Perangkat biometrik** di menu samping untuk mengelola perangkat, mengunduh templat dan mengimpor CSV. [Pengolah CSV](../../app/Actions/AttendanceImport.php) menerima maksimal 1 MB dan 1.000 baris data per berkas. Sumber boleh dikosongkan atau dipilih dari perangkat aktif, termasuk yang luring. Semester aktif dan penempatan kelas pada tanggal presensi wajib tersedia.
 
-[Pratinjau](../../app/Http/Controllers/BiometricDeviceController.php) disimpan terenkripsi di cache selama 15 menit dan hanya bisa dikonfirmasi sekali oleh admin pembuatnya. Bila hasil pemeriksaan berubah, unggah ulang berkas. Riwayat menyimpan nomor baris, alasan gagal, penanda dilewati dan referensi presensi tanpa menyimpan isi CSV. Waktu masuk setelah `ATTENDANCE_ARRIVAL_CUTOFF` (nilai simulasi `07:00` WIB) menghasilkan draf terlambat.
+[Pratinjau](../../app/Http/Controllers/BiometricDeviceController.php) disimpan terenkripsi di cache selama 15 menit dan hanya bisa dikonfirmasi sekali oleh admin pembuatnya. Bila hasil pemeriksaan berubah, unggah ulang berkas. Riwayat menyimpan nomor baris, alasan gagal, penanda dilewati dan referensi presensi tanpa menyimpan isi CSV. Waktu masuk setelah jam masuk ditambah toleransi pada tanggal presensi menghasilkan draf terlambat.
 
 Guru dengan izin `attendance.verify` membuka [antrean per kelas](../../resources/js/pages/attendance-queue.tsx) dari dashboard. Aksi verifikasi mengikuti PRD 08. Excel, API dan SDK menunggu D03. Jalankan `php artisan test --filter=BiometricDeviceTest` untuk menguji alur MVP.
 

@@ -8,7 +8,7 @@
 
 Petugas membuka **Presensi harian** dari penugasan di dashboard. [Daftar harian](../../resources/js/pages/attendance.tsx) memakai semester aktif dan tanggal penempatan hingga hari ini dalam WIB. Izin kelas `attendance.create`, `attendance.edit` dan `attendance.verify` diperiksa terpisah. Verifikator dapat membuka antrean dari daftar harian dan memilih tanggal draf impor.
 
-[Pengelola presensi](../../app/Http/Controllers/AttendanceController.php) memakai [aturan masuk](../../app/ArrivalRule.php) yang sama dengan impor CSV. Simulasi memakai `ATTENDANCE_ARRIVAL_CUTOFF=07:00` tanpa toleransi tambahan. Verifikasi menyimpan batas masuk saat itu. Riwayat pembuatan manual, koreksi dan verifikasi tersimpan di `attendance_changes`. Hasil final dikunci sampai prosedur D05 disepakati.
+[Pengelola presensi](../../app/Http/Controllers/AttendanceController.php) memakai [aturan masuk](../../app/ArrivalRule.php) yang sama dengan impor CSV. Admin mengatur jadwal dan toleransi per semester di **Aturan keterlambatan**. Verifikasi menyimpan jam masuk terjadwal dan batas masuk saat itu. Riwayat pembuatan manual, koreksi dan verifikasi tersimpan di `attendance_changes`. Hasil final dikunci sampai prosedur D05 disepakati.
 
 Admin dapat memilih semester dan kelas di **Rekap presensi**. Petugas dengan izin `reports` melihat rekap kelas yang ditugaskan. Wali melihat hasil anak tertaut di portal. Izin `tardiness` membuka daftar keterlambatan yang belum memiliki catatan. Pengaturan jadwal per periode dan pengisian catatan pembinaan mengikuti PRD 09. Jalankan `php artisan test --filter=AttendanceTest` untuk menguji alur ini.
 

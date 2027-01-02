@@ -6,7 +6,11 @@
 
 ## Kondisi saat ini
 
-[ViolationCategory](../../app/Models/ViolationCategory.php) menyimpan kelompok, tingkat, saran sanksi, status aktif dan pemicu pesan. [ViolationRecord](../../app/Models/ViolationRecord.php) memuat waktu kejadian, deskripsi, lokasi, referensi bukti, tindakan dan status. Belum ada pengelolaan kasus atau catatan kronologis perubahan status.
+Admin membuka **Kategori pelanggaran** untuk menyiapkan jenis pelanggaran. Tidak ada kategori bawaan. Perubahan kategori yang sudah dipakai menghasilkan versi baru. Kasus lama tetap merujuk ke versi saat kejadian dicatat.
+
+Petugas dengan izin `violation` membuka **Pelanggaran** dari dashboard kelas atau memilih **Catat pelanggaran** di daftar siswa. Tanggal kejadian menggunakan WIB dan menentukan penempatan siswa. Petugas dengan izin `guidance` membuka **Pembinaan** lalu **Detail** untuk mencatat rencana dan hasil. [Pengelolaan kasus](../../app/Http/Controllers/ViolationController.php) membatasi akses berdasarkan kelas dalam semester aktif.
+
+Portal wali menampilkan jenis, waktu, dan ringkasan publik. Jika pemicu aktif, sistem mengirim pesan dalam aplikasi kepada satu wali utama aktif. Jika penerima tidak pasti, kasus tetap tersimpan dan petugas mendapat pemberitahuan untuk meminta pemeriksaan kontak oleh admin. Pengelolaan pengiriman ulang mengikuti PRD 11. Unggahan foto menunggu D06.
 
 ## Kebutuhan fungsional
 

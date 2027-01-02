@@ -6,7 +6,11 @@
 
 ## Kondisi saat ini
 
-[TardinessCategory](../../app/Models/TardinessCategory.php) mendukung `duration`, `frequency` dan `combined` beserta ambang, tindakan awal, status aktif dan pemicu pesan. [TardinessRecord](../../app/Models/TardinessRecord.php) menyimpan jadwal, waktu datang, durasi, siswa, periode, kategori, pencatat, alasan dan tindak lanjut. `attendance_id` opsional dan unik. Sumber jadwal serta logika pemilihan kategori belum tersedia.
+Setelah migrasi, admin membuka **Aturan keterlambatan** untuk mengatur jadwal per semester dan kategori lintas semester. Tidak ada jadwal atau kategori bawaan. Tanggal berlaku terbaru yang tidak melebihi tanggal presensi menentukan jadwal. Memperbarui tanggal berlaku yang sama mengganti pengaturan untuk draf. Verifikasi menyimpan jam asli dan batas masuk. Presensi lama yang hanya menyimpan batas masuk membutuhkan jadwal dengan batas yang sama.
+
+Petugas membuka **Keterlambatan** dari dashboard kelas, mencari NIS atau nama, kemudian memilih **Catat alasan**. [Klasifikasi](../../app/Actions/ClassifyTardiness.php) dihitung ulang sebelum penyimpanan. Bila hasil berubah, petugas harus meninjau ulang. [Catatan](../../app/Models/TardinessRecord.php) menyimpan jumlah kejadian per jendela yang digunakan. Untuk mengganti kategori yang sudah dipakai, nonaktifkan kategori lama dan tambahkan kategori dengan kode baru.
+
+Jika pemicu aktif, satu pesan dikirim lewat portal kepada wali utama aktif tanpa menyertakan alasan dan tindak lanjut internal. Bila penerima tidak pasti, petugas mendapat informasi untuk menghubungi admin. Jalankan `php artisan test --filter=tardiness` untuk menguji alur ini.
 
 ## Kebutuhan fungsional
 
