@@ -41,6 +41,7 @@ class ViolationCategoryController extends Controller
                 if ($current && ($current->archived || $current->revision != $revision)) {
                     throw ValidationException::withMessages(['code' => 'Versi telah berubah. Muat ulang daftar kategori.']);
                 }
+                $nextRevision = $current ? $current->revision + 1 : 1;
                 if ($current && $current->violationRecords()->exists()) {
                     $current->archived = true;
                     $current->is_active = false;
@@ -48,7 +49,7 @@ class ViolationCategoryController extends Controller
                     $current = null;
                 }
                 $model = $current ?? new ViolationCategory;
-                $model->revision = $category ? $revision + 1 : 1;
+                $model->revision = $nextRevision;
                 $model->fill($data)->save();
             }, 3);
         } catch (UniqueConstraintViolationException) {

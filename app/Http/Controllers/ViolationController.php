@@ -24,6 +24,7 @@ class ViolationController extends Controller
         return Gate::allows('class-action', [$room->id, $action]);
     }
 
+    /** @return Builder<ViolationRecord> */
     private function cases(SchoolClass $room): Builder
     {
         abort_unless($this->allowed($room, 'violation') || $this->allowed($room, 'guidance'), 403);
@@ -82,7 +83,7 @@ class ViolationController extends Controller
                     'incident_datetime' => 'Pilih waktu dalam semester aktif yang tidak melewati waktu sekarang (WIB).',
                 ]);
             }
-            $student = $schoolClass->placedStudents()->wherePivot('start_date', '<=', $date)->wherePivot('end_date', '>=', $date)->where('status', 'active')->lockForUpdate()->find($data['student_id']);
+            $student = $schoolClass->placedStudents()->wherePivot('start_date', '<=', $date)->wherePivot('end_date', '>=', $date)->where('status', 'active')->lockForUpdate()->find((int) $data['student_id']);
             if (! $student) {
                 throw ValidationException::withMessages([
                     'student_id' => 'Siswa harus aktif dan berada di kelas ini pada tanggal kejadian.',
@@ -96,7 +97,7 @@ class ViolationController extends Controller
 
                 return [$existing->id, 'Kasus sudah tersimpan. Tidak ada pesan tambahan.'];
             }
-            $category = ViolationCategory::where('category_group', $data['category_group'])->where('revision', $data['revision'])->where('archived', false)->where('is_active', true)->lockForUpdate()->find($data['violation_category_id']);
+            $category = ViolationCategory::where('category_group', $data['category_group'])->where('revision', $data['revision'])->where('archived', false)->where('is_active', true)->lockForUpdate()->find((int) $data['violation_category_id']);
             if (! $category) {
                 throw ValidationException::withMessages([
                     'violation_category_id' => 'Kategori berubah atau tidak aktif. Periksa dan pilih ulang jenis pelanggaran.',
@@ -112,6 +113,7 @@ class ViolationController extends Controller
             if (! $category->notify_parent) {
                 return [$record->id, 'Kasus tersimpan. Pemberitahuan wali tidak diaktifkan.'];
             }
+
             $parent = $student->primaryContact();
             if (! $parent) {
                 return [$record->id, 'Kasus tersimpan. Pesan belum terkirim. Minta admin memeriksa wali utama aktif.'];

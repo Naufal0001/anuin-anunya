@@ -50,6 +50,10 @@ return new class extends Migration
         });
     }
 
+    /**
+     * @param  literal-string  $column
+     * @return literal-string
+     */
     private function localDate(string $column): string
     {
         return DB::getDriverName() === 'sqlite' ? "DATE($column, '+7 hours')" : "DATE(DATE_ADD($column, INTERVAL 7 HOUR))";
@@ -68,6 +72,12 @@ return new class extends Migration
         $this->guard('keep_range', 'BEFORE UPDATE ON academic_years', "(DATE(NEW.start_date)>DATE(OLD.start_date) OR DATE(NEW.end_date)<DATE(OLD.end_date)) AND EXISTS (SELECT 1 FROM violation_records WHERE academic_year_id=OLD.id AND $day NOT BETWEEN DATE(NEW.start_date) AND DATE(NEW.end_date)$lock)", 'Rentang baru tidak mencakup seluruh transaksi semester.');
     }
 
+    /**
+     * @param  literal-string  $name
+     * @param  literal-string  $event
+     * @param  literal-string  $condition
+     * @param  literal-string  $message
+     */
     private function guard(string $name, string $event, string $condition, string $message): void
     {
         DB::unprepared("DROP TRIGGER IF EXISTS violation_records_$name");

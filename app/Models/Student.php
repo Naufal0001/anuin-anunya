@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 #[Fillable([
     'class_id',
@@ -77,15 +78,20 @@ class Student extends Model
         return $this->hasMany(ParentNotification::class);
     }
 
-    public function primaryContact(): ?User
+    public function primaryContact(bool $lock = false): ?User
     {
         $contacts = $this->parents()->wherePivot('is_primary_contact', true)
-            ->where('users.is_active', true)
-            ->whereHas('role', fn ($query) => $query->where('code', 'orang_tua'))
-            ->limit(2)->get();
+            ->when($lock, fn ($q) => $q->lockForUpdate())->limit(2)->get();
 
-        // Do not guess a recipient when legacy data has conflicting contacts.
-        return $contacts->count() === 1 ? $contacts->first() : null;
+        return self::eligibleContact($contacts);
+    }
+
+    /** @param  Collection<int, User>  $contacts */
+    public static function eligibleContact(Collection $contacts): ?User
+    {
+        $parent = $contacts->count() === 1 ? $contacts->first() : null;
+
+        return $parent?->is_active && $parent->role?->code === 'orang_tua' ? $parent : null;
     }
 
     /** @return BelongsToMany<User, $this, ParentStudent> */
